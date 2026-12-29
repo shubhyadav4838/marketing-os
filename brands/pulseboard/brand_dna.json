@@ -1,0 +1,144 @@
+{
+  "client": "pulseboard",
+  "stage": "brand-strategist",
+  "updated_at": "2026-12-28",
+  "tools_used": [
+    "read_file",
+    "search_web",
+    "local_skill:brand"
+  ],
+  "fallbacks_triggered": [
+    "Fallback 1 (Founder Intake + Light Web Check): https://pulseboard.app and @pulseboardapp are stealth/pre-launch demo placeholders with no live website or social profiles; synthesized brand positioning from brands/pulseboard/intake/raw_intake.md and mapped 4 live SaaS competitors via search_web."
+  ],
+  "confidence": "medium",
+  "brand_summary": {
+    "name": "PulseBoard",
+    "website": "https://pulseboard.app",
+    "one_line_analogy": "PulseBoard is a self-updating sprint radar for 5-40 person engineering and product teams, without manual Jira ticket chores or buried Slack blockers.",
+    "core_offer": "Lightweight real-time sprint and project tracker for 5-40 person engineering and product teams; free tier up to 5 seats, with a 14-day free trial and one-click CSV, Linear, or Jira import for growing teams (demo offer). Primary CTA: Try PulseBoard free — link in bio.",
+    "unique_mechanism": "Turns messy specs, live GitHub PR activity, and Slack blocker threads into one real-time frosted-glass sprint board that updates itself and flags slip risk automatically—so teams ship on schedule without manual ticket grooming or constant tab-switching.",
+    "anti_positioning": [
+      "Not a bloated enterprise tracker requiring a dedicated admin and a week of workflow onboarding.",
+      "Not an 'everything app' cramming 40 unused docs, chat, and HR modules into one noisy dashboard.",
+      "Not a manual PM checklist board that goes stale the moment engineers stop dragging cards.",
+      "Not abstract AI-agent hype promising hands-off magic instead of clear sprint visibility."
+    ]
+  },
+  "positioning_pillars": [
+    {
+      "id": "pillar-1",
+      "title": "Board Updates Itself From Real Work",
+      "proof_point": "Syncs directly with messy specs, GitHub PRs, and Slack activity so ticket status mirrors live code movement instead of Monday standup ticket chasing."
+    },
+    {
+      "id": "pillar-2",
+      "title": "Surface Slack Blockers Before the Sprint Slips",
+      "proof_point": "Pulls stalled discussions out of hidden Slack threads into dedicated sprint timeline and blocker-alert views, showing slip risk at a glance."
+    },
+    {
+      "id": "pillar-3",
+      "title": "Day-One Clarity Without Enterprise Bloat",
+      "proof_point": "Purpose-built for 5-40 person teams with a free tier up to 5 seats, 14-day trial, and one-click CSV, Linear, or Jira import (demo offer) so new hires read the board immediately."
+    }
+  ],
+  "icp": {
+    "primary": {
+      "persona": "Founders, Engineering Managers, and Product Leads at seed-to-Series-B startups (5-40 person product and engineering teams) frustrated by bloated enterprise trackers.",
+      "pains": [
+        "Half our Monday standup is just asking people to update stale Jira tickets.",
+        "Blockers hide inside Slack threads for three days before anyone notices.",
+        "New hires take a week just to learn our project board workflow.",
+        "We pay for 40 project-management features we never open, yet still can't tell at a glance if the sprint will slip.",
+        "Switching tabs between docs, GitHub PRs, and tasks kills deep focus.",
+        "I have to tap engineers on the shoulder just to find out whether a feature will actually ship this week."
+      ],
+      "objections": [
+        "Migrating our existing backlog from Jira or Linear sounds painful.",
+        "Will engineers actually keep it updated, or will it go stale in two weeks?",
+        "Is a lightweight tool still strong enough once our team grows past 20 people?",
+        "We already live in GitHub, Slack, and docs—why add another tracker tab?"
+      ],
+      "desired_outcome": "Open one clean sprint board and see within seconds what is shipping, what is stuck in GitHub or Slack, and whether the sprint is on track—without chasing engineers to groom tickets."
+    },
+    "secondary": null
+  },
+  "competitor_whitespace": [
+    {
+      "competitor": "Jira (Atlassian)",
+      "their_angle": "Enterprise agile standard ('Project Management for the AI Era') positioning around planning, tracking, and orchestrating complex projects at scale.",
+      "cliche_to_avoid": "Sprawling custom workflow screens, heavy ticket-grooming rituals, and corporate 'AI agents at scale' enterprise messaging.",
+      "gap_to_own": "Zero-admin sprint visibility built for 5-40 person teams where live GitHub PRs and Slack blockers keep the board accurate automatically."
+    },
+    {
+      "competitor": "Linear",
+      "their_angle": "Fast, opinionated 'product development system for teams and agents' unifying customer feedback, plans, code, and reviews.",
+      "cliche_to_avoid": "Abstract 'humans + agents' manifestos and dense issue lists that still make founders and leads hunt for sprint slip risk.",
+      "gap_to_own": "Instant sprint-health and Slack-blocker visibility in one scannable frosted-glass board—built for both engineering leads and founders, not only issue-queue power users."
+    },
+    {
+      "competitor": "ClickUp",
+      "their_angle": "'The everything app for work' / converged AI workspace promising to replace tasks, docs, chat, and wikis in one platform.",
+      "cliche_to_avoid": "Feature-checklist bloat, crowded multi-module interfaces, and charging small teams for 40 features they never open.",
+      "gap_to_own": "Intentional restraint—keep GitHub, Slack, and specs where builders already work, and surface only live sprint status and blockers."
+    },
+    {
+      "competitor": "Asana",
+      "their_angle": "Cross-functional work management platform where humans and agents coordinate marketing, ops, and engineering workflows together.",
+      "cliche_to_avoid": "Generic horizontal collaboration visuals and manual status checkboxes geared toward non-technical project managers.",
+      "gap_to_own": "Builder-native sprint tracking driven directly by real engineering signals (specs, PRs, Slack blockers) instead of manual check-ins."
+    }
+  ],
+  "voice_and_copy": {
+    "tone_traits": [
+      "Direct — lead with the real workflow pain in sentence one, never a vague mission statement.",
+      "Builder-native — speak in concrete engineering artifacts (PRs, specs, Slack threads, sprint timelines) rather than corporate PM jargon.",
+      "Calmly sharp — sound like a pragmatic engineering lead cutting process waste, never a loud hype thread.",
+      "Proof-over-hype — show visible board states and specific mechanisms instead of unverified speed or ROI claims."
+    ],
+    "say_this": [
+      "Your sprint board updates itself from GitHub PRs and specs.",
+      "Pull blockers out of buried Slack threads onto one live board.",
+      "See whether the sprint will slip in one glance—no Monday ticket chase.",
+      "Free for up to 5 seats—import from Jira, Linear, or CSV in one click.",
+      "Keep GitHub and Slack; drop the 40 tracker features nobody opens.",
+      "Built for 5-40 person teams who ship code instead of grooming tickets."
+    ],
+    "never_say": [
+      "Revolutionary AI-powered magic for your workflow",
+      "Seamless, game-changing team synergy",
+      "Cutting-edge next-gen enterprise orchestration",
+      "10x faster shipping and instant ROI",
+      "Trusted by 50,000+ high-growth teams",
+      "The all-in-one everything app for every department"
+    ]
+  },
+  "visual_seeds": {
+    "source": "client_provided",
+    "palette": {
+      "background": "#090D16",
+      "primary": "#38BDF8",
+      "accent": "#818CF8",
+      "text": "#F8FAFC"
+    },
+    "typography": {
+      "headline": "Plus Jakarta Sans",
+      "body": "Inter (with JetBrains Mono for sprint metrics and issue IDs)"
+    },
+    "visual_vibe": "Deep obsidian canvas (#090D16) layered with translucent frosted-glass SaaS UI cards (#131B2E) and muted slate secondary text (#94A3B8); subtle depth blur, crisp micro-transitions, and tactile audio cues (clicks, whooshes, subtle status chimes). Client-provided local assets in brands/pulseboard/assets/: logo.png, app-board-overview.png, app-sprint-timeline.png, app-blocker-alerts.png."
+  },
+  "compliance_guardrails": [
+    "Never fabricate customer logos, testimonials, user counts, or unverified speed/ROI percentages (e.g., no '10x faster shipping' or 'used by 50,000 teams').",
+    "Never copy wording, color palettes, layouts, or niche examples from competitor or reference videos.",
+    "Never claim autonomous AI magic or overstate unbuilt product capabilities; anchor claims strictly to spec/PR/Slack sync, live sprint status, and blocker surfacing.",
+    "State only confirmed demo offer terms (free tier up to 5 seats; 14-day free trial with one-click CSV/Linear/Jira import) and never invent paid seat pricing.",
+    "No regulated legal disclaimers required (standard B2B SaaS productivity software); keep competitor contrasts factual and focused on publicly stated positioning."
+  ],
+  "open_assumptions": [
+    "https://pulseboard.app and @pulseboardapp are stealth/pre-launch demo placeholders; confirm live landing page URL and active social handles before publishing.",
+    "Paid per-seat pricing above the 5-seat free tier is omitted from intake; do not state paid dollar amounts until founder confirms pricing tiers.",
+    "Exact spec-tool integrations (e.g., Notion, Google Docs, Markdown) and real-time GitHub/Slack sync triggers are not detailed in intake; confirm before scripting deep product walkthroughs.",
+    "One-click CSV/Linear/Jira import scope and 14-day trial terms are flagged as a demo offer; confirm final launch terms prior to external campaigns.",
+    "Typography hierarchy assumes Plus Jakarta Sans for headlines, Inter for body copy, and JetBrains Mono for sprint metrics and issue IDs (all sourced from client-supplied options); confirm preference.",
+    "No real customer logos, testimonials, or beta metrics exist yet; confirm whether verified proof points will be supplied before paid ad spend."
+  ]
+}
