@@ -38,10 +38,10 @@ ACTIVE_SUBAGENTS = (
     "video-reverse-engineer",
     "creative-director",
     "visual-assets",
+    "threejs-animator",
     "audio-sfx",
     "video-editor",
 )
-PHASE4_SUBAGENTS = ("threejs-animator",)
 PLAYBOOKS = (
     "brand_strategy_lessons.md",
     "ig_research_lessons.md",
@@ -52,16 +52,6 @@ PLAYBOOKS = (
     "audio_sfx_lessons.md",
     "video_editor_lessons.md",
 )
-
-
-def _find_binary(name: str) -> str | None:
-    """Locate a CLI binary in .venv/Scripts first, then system PATH."""
-    if VENV_SCRIPTS_DIR.is_dir():
-        for suffix in (".exe", ".cmd", ".bat", ""):
-            candidate = VENV_SCRIPTS_DIR / f"{name}{suffix}"
-            if candidate.is_file():
-                return str(candidate)
-    return shutil.which(name)
 
 
 def _read_env_keys(env_path: Path) -> dict[str, bool]:
@@ -82,6 +72,56 @@ def _read_env_keys(env_path: Path) -> dict[str, bool]:
         key, value = stripped.split("=", 1)
         parsed[key.strip()] = bool(value.strip().strip('"').strip("'"))
     return parsed
+
+
+def _parse_agent_skills(agent_md: Path) -> tuple[list[str], str | None]:
+    """Extract the YAML frontmatter skills list from an agent.md file."""
+    text = agent_md.read_text(encoding="utf-8-sig")
+    lines = text.splitlines()
+    if not lines or lines[0].strip() != "---":
+        return [], "Missing opening YAML frontmatter delimiter '---'"
+
+    end_idx: int | None = None
+    for idx in range(1, len(lines)):
+        if lines[idx].strip() == "---":
+            end_idx = idx
+            break
+    if end_idx is None:
+        return [], "Missing closing YAML frontmatter delimiter '---'"
+
+    frontmatter = "\n".join(lines[1:end_idx])
+    if importlib.util.find_spec("yaml"):
+        import yaml
+
+        data = yaml.safe_load(frontmatter) or {}
+        if not isinstance(data, dict):
+            return [], "Frontmatter did not parse to a YAML mapping"
+        raw_skills = data.get("skills", [])
+        if raw_skills is None:
+            return [], None
+        if not isinstance(raw_skills, list):
+            return [], "'skills' frontmatter field must be a list"
+        return [str(item).strip() for item in raw_skills], None
+
+    skills: list[str] = []
+    in_skills = False
+    for line in lines[1:end_idx]:
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        if stripped.startswith("skills:"):
+            rest = stripped[len("skills:") :].strip()
+            if rest == "[]":
+                return [], None
+            in_skills = True
+            continue
+        if in_skills:
+            if line.startswith((" ", "\t", "-")):
+                if stripped.startswith("-"):
+                    skills.append(stripped[1:].strip().strip('"').strip("'"))
+            else:
+                break
+    return skills, None
 
 
 def _check_agents_root_file() -> tuple[bool, str]:
@@ -228,41 +268,47 @@ def main(argv: list[str] | None = None) -> int:
         failures.append("Missing .agents/skills/agency-learn/SKILL.md")
 
     for agent in ACTIVE_SUBAGENTS:
-        expected = REPO_ROOT / ".agents" / "agents" / agent / "agent.md"
-        if expected.is_file():
-            print(f"  [OK]       .agents/agents/{agent}/agent.md")
-        else:
-            misplaced = REPO_ROOT / ".agents" / "agents" / agent / "skills" / "agent.md"
+        agent_dir = REPO_ROOT / ".agents" / "agents" / agent
+        expected = agent_dir / "agent.md"
+        if not expected.is_file():
+            misplaced = agent_dir / "skills" / "agent.md"
             hint = f" (found misplaced at .agents/agents/{agent}/skills/agent.md)" if misplaced.is_file() else ""
             print(f"  [MISSING]  .agents/agents/{agent}/agent.md{hint}")
             failures.append(f"Missing .agents/agents/{agent}/agent.md")
+            continue
 
-    for agent in PHASE4_SUBAGENTS:
-        expected = REPO_ROOT / ".agents" / "agents" / agent / "agent.md"
-        if expected.is_file():
-            print(f"  [OK]       .agents/agents/{agent}/agent.md")
-        elif args.strict_all_8:
-            print(f"  [MISSING]  .agents/agents/{agent}/agent.md (required under --strict-all-8)")
-            failures.append(f"Missing .agents/agents/{agent}/agent.md")
+        skills_list, parse_err = _parse_agent_skills(expected)
+        if parse_err:
+            print(f"  [FAIL]     .agents/agents/{agent}/agent.md ({parse_err})")
+            failures.append(f"Invalid frontmatter in .agents/agents/{agent}/agent.md: {parse_err}")
+            continue
+
+        bad_refs: list[str] = []
+        for skill_ref in skills_list:
+            if "<" in skill_ref or ">" in skill_ref or not skill_ref:
+                bad_refs.append(f"placeholder/empty '{skill_ref}'")
+                continue
+            skill_dir = agent_dir / skill_ref
+            if not skill_dir.is_dir() or not (skill_dir / "SKILL.md").is_file():
+                bad_refs.append(f"missing '{skill_ref}/SKILL.md'")
+
+        if bad_refs:
+            detail = "; ".join(bad_refs)
+            print(f"  [FAIL]     .agents/agents/{agent}/agent.md ({detail})")
+            failures.append(f"Broken skill references in {agent}/agent.md: {detail}")
         else:
-            print(f"  [PENDING]  .agents/agents/{agent}/agent.md (Phase 4)")
+            print(f"  [OK]       .agents/agents/{agent}/agent.md (skills: {len(skills_list)}/{len(skills_list)} verified)")
 
     print("\n=== 5. Skill Runtime CLIs (.venv, .venv_watch & PATH) ===")
     for cli_name, expected_path, required_by in (
         ("rea-video", VENV_SCRIPTS_DIR / "rea-video.exe", "video-reverse-engineer"),
-        ("watch-skill", VENV_WATCH_SCRIPTS_DIR / "watch-skill.exe", "ig-researcher, video-editor/the-loop"),
+        ("watch-skill", VENV_WATCH_SCRIPTS_DIR / "watch-skill.exe", "ig-researcher"),
     ):
         if expected_path.is_file():
             print(f"  [OK]       {cli_name} -> {expected_path} ({required_by})")
         else:
             print(f"  [MISSING]  {cli_name} expected at {expected_path} (required by {required_by})")
             failures.append(f"Missing skill CLI: {expected_path.relative_to(REPO_ROOT).as_posix()} (required by {required_by})")
-
-    heygen_bin = _find_binary("heygen")
-    if heygen_bin:
-        print(f"  [OK]       heygen -> {heygen_bin} (audio-sfx/media-use (optional catalog search))")
-    else:
-        print("  [OPTIONAL] heygen -> not installed (audio-sfx/media-use (optional catalog search))")
 
     if HYPERFRAMES_LAUNCHER.is_file() and shutil.which("node") and shutil.which("npx"):
         cached = _check_hyperframes_cached()
@@ -295,7 +341,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  - {item}")
         return 1
 
-    scope_label = "all 8 agents" if args.strict_all_8 else "Phase 3 spine"
+    scope_label = "all 8 agents" if args.strict_all_8 else "Phase 4 spine"
     print(f"PREFLIGHT PASSED: environment and {scope_label} ready.")
     return 0
 

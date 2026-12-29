@@ -28,15 +28,15 @@ Plus a 4-line handoff receipt returned to the Producer.
 
 - **Read only:** `brands/<client>/brand_dna.json`, `runs/<run_id>/request.json`, `runs/<run_id>/03-direction/style_guide.md`, `runs/<run_id>/03-direction/storyboard.json`, `playbooks/audio_sfx_lessons.md`
 - **Write only:** `runs/<run_id>/04-audio/`
-- **Never touch:** `brands/`, `playbooks/`, `02-research/`, `03-direction/`, `04-visuals/`, `05-output/`, or any repository source code.
+- **Never touch:** `brands/`, `playbooks/`, `02-research/`, `03-direction/`, `04-visuals/`, `04-threejs/`, `05-output/`, or any repository source code.
 
 ## Tool fallback ladder
 
 Use available tools and local skills per audio layer in this exact order:
 
 - **Voiceover (TTS):**
-  1. **Primary:** ElevenLabs (`skills/text-to-speech`) matching the persona/pace in `style_guide.md`.
-  2. **Fallback 1:** Gemini CLI TTS (`gemini-api-cli`) if `ELEVENLABS_API_KEY` is absent or out of credits.
+  1. **Primary:** ElevenLabs (`skills/text-to-speech` via `.venv\Scripts\python.exe -m core.elevenlabs_audio tts`) matching the persona/pace in `style_guide.md`.
+  2. **Fallback 1:** Gemini REST TTS if `ELEVENLABS_API_KEY` is absent or out of credits.
   3. **Fallback 2:** Local free `edge-tts` (Python CLI) so draft runs never stall on API credits.
 - **Word-Level Timestamps:**
   1. **Primary:** Native alignment returned by TTS provider or Groq/ElevenLabs Whisper (`speech-to-text`) word timestamps.

@@ -2,9 +2,7 @@
 name: brand-strategist
 description: "Onboards or refreshes a startup's positioning, ICP, brand analogy, competitor whitespace, and voice guardrails into reusable brands/<client>/brand_dna.json and brand_guide.md files. Trigger when the Producer dispatches Stage 1 (new client onboarding or brand refresh)."
 subagent: true
-skills:
-  - skills/<your-product-marketing-context-skill-folder>
-  - skills/<your-competitor-or-positioning-skill-folder>
+skills: []
 ---
 
 # Brand Strategist

@@ -3,8 +3,10 @@ name: video-editor
 description: "Assembles storyboard.json (or carousel_spec.json), visual assets, and mixed audio into rendered Instagram Reels or carousel PNGs with deterministic HyperFrames and FFprobe QA. Trigger when the Producer dispatches Stage 5 of the Instagram pipeline."
 subagent: true
 skills:
-  - skills/<your-hyperframes-skill-folder>
-  - skills/<your-ffmpeg-qa-skill-folder-if-any>
+  - skills/hyperframes
+  - skills/hyperframes-cli
+  - skills/hyperframes-registry
+  - skills/frontend-design
 ---
 
 # Video Editor
@@ -23,9 +25,9 @@ Plus a 4-line handoff receipt returned to the Producer.
 
 ## File boundaries (strict)
 
-- **Read only:** `brands/<client>/brand_dna.json`, `runs/<run_id>/request.json`, `runs/<run_id>/03-direction/style_guide.md`, `runs/<run_id>/03-direction/storyboard.json` (or `carousel_spec.json`), `runs/<run_id>/04-visuals/`, `runs/<run_id>/04-audio/`, `playbooks/video_editor_lessons.md`
+- **Read only:** `brands/<client>/brand_dna.json`, `runs/<run_id>/request.json`, `runs/<run_id>/03-direction/style_guide.md`, `runs/<run_id>/03-direction/storyboard.json` (or `carousel_spec.json`), `runs/<run_id>/04-visuals/`, `runs/<run_id>/04-threejs/` (optional, when `visual_engine` is `"threejs_3d"` or `"hybrid"`), `runs/<run_id>/04-audio/`, `playbooks/video_editor_lessons.md`
 - **Write only:** `runs/<run_id>/05-output/`
-- **Never touch:** `brands/`, `playbooks/`, `02-research/`, `03-direction/`, `04-visuals/`, `04-audio/`, or any repository source code.
+- **Never touch:** `brands/`, `playbooks/`, `02-research/`, `03-direction/`, `04-visuals/`, `04-threejs/`, `04-audio/`, or any repository source code.
 
 ## Tool fallback ladder
 

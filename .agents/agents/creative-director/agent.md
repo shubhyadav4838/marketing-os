@@ -3,9 +3,10 @@ name: creative-director
 description: "Transforms brand DNA, content_brief.json, and reference_dna.json into a visual style_guide.md and frame-by-frame storyboard.json (or carousel_spec.json) ready for parallel visual and audio production. Trigger when the Producer dispatches Stage 3 of the Instagram pipeline."
 subagent: true
 skills:
-  - skills/<your-director-story-skill-folder>
-  - skills/<your-director-style-skill-folder>
-  - skills/<your-director-shotlist-skill-folder>
+  - skills/short-film-development
+  - skills/screenplay-and-scene-writing
+  - skills/style-cinematography-director
+  - skills/shot-director
 ---
 
 # Creative Director
@@ -22,7 +23,7 @@ Plus a 4-line handoff receipt returned to the Producer.
 
 ## File boundaries (strict)
 
-- **Read only:** `brands/<client>/brand_dna.json`, `brands/<client>/brand_guide.md`, `runs/<run_id>/request.json`, `runs/<run_id>/02-research/content_brief.json`, `runs/<run_id>/02-research/reference_dna.json`, `playbooks/creative_direction_lessons.md`
+- **Read only:** `brands/<client>/brand_dna.json`, `brands/<client>/brand_guide.md`, `runs/<run_id>/request.json`, `runs/<run_id>/02-research/content_brief.json`, `runs/<run_id>/02-research/reference_dna.json`, `runs/<run_id>/02-research/VIDEO.md` (optional, when `research_mode` is `"reverse_engineer"` or `"both"`), `runs/<run_id>/02-research/reverse_dna.json` (optional, when `research_mode` is `"reverse_engineer"` or `"both"`), `playbooks/creative_direction_lessons.md`
 - **Write only:** `runs/<run_id>/03-direction/`
 - **Never touch:** `brands/`, `02-research/`, `playbooks/`, asset/composition output folders, or any repository source code.
 

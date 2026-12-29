@@ -3,7 +3,12 @@ name: visual-assets
 description: "Generates style-consistent textures, Nano Banana 3 keyframes, transparent product cutouts, and carousel backgrounds from style_guide.md and storyboard.json into runs/<run_id>/04-visuals/ with a verified visual_manifest.json. Trigger when the Producer dispatches Stage 4A (in parallel with audio-sfx)."
 subagent: true
 skills:
-  - skills/gemini-api-cli
+  - skills/nano-banana-veo
+  - skills/canvas-design
+  - skills/character-location-prop-bible
+  - skills/cinematic-image-prompting
+  - skills/model-adaptation
+  - skills/prompt-iteration-and-diagnostics
 ---
 
 # Visual Assets
@@ -22,13 +27,13 @@ Plus a 4-line handoff receipt returned to the Producer.
 
 - **Read only:** `brands/<client>/brand_dna.json`, `brands/<client>/assets/` (optional client logos/product photos), `runs/<run_id>/request.json`, `runs/<run_id>/03-direction/style_guide.md`, `runs/<run_id>/03-direction/storyboard.json` (or `carousel_spec.json`), `playbooks/visual_assets_lessons.md`
 - **Write only:** `runs/<run_id>/04-visuals/`
-- **Never touch:** `brands/`, `playbooks/`, `02-research/`, `03-direction/`, `04-audio/`, `05-output/`, or any repository source code.
+- **Never touch:** `brands/`, `playbooks/`, `02-research/`, `03-direction/`, `04-threejs/`, `04-audio/`, `05-output/`, or any repository source code.
 
 ## Tool fallback ladder
 
 Use available tools and local skills in this exact order:
 
-1. **Primary (`gemini-nano-banana-3` + `veo-3.1-lite` via `gemini-api-cli`):**
+1. **Primary (`gemini-nano-banana-3` + `veo-3.1-lite` via `skills/nano-banana-veo` / `core.veo_bridge`):**
    - **Still / Texture / Cutout Assets:** Generate `9:16` (Reels) or `4:5` (Carousels) images at `1K` draft resolution (use `2K` only when `request.json` sets `render_mode: "final"`). Leverage native alpha transparency for cutout layers and pass anchor reference frames (`vis-01.png` or `brands/<client>/assets/`) to maintain character/style consistency.
    - **Image-to-Video Hero Clips (`veo-3.1-lite`):** For shots explicitly tagged for AI video motion (strictly honoring `model_preferences.max_ai_video_shots`, default max `3`), generate the clean `9:16` start keyframe with `gemini-nano-banana-3` first, then animate it into a `9:16` MP4 clip (`<asset_id>.mp4`) with `veo-3.1-lite` (upgrading to `veo-3.1-fast` only when explicitly requested for a hero shot on final renders).
 2. **Fallback 1 (Exponential Backoff Retry):** `gemini-nano-banana-3` and `veo-3.1-lite` can return transient `503` or rate-limit errors under load. Retry up to **3 times** with exponential backoff (`2s -> 6s -> 15s`) before failing over.
@@ -78,7 +83,7 @@ Save manifest to `runs/<run_id>/04-visuals/visual_manifest.json`:
   "run_id": "<id>",
   "stage": "visual-assets",
   "format": "reel | carousel | single_post",
-  "tools_used": ["gemini-api-cli (gemini-nano-banana-3)"],
+  "tools_used": ["nano-banana-veo (core.veo_bridge)"],
   "fallbacks_triggered": [],
   "confidence": "high | medium | directional",
   "total_assets_expected": 12,
@@ -100,7 +105,7 @@ Save manifest to `runs/<run_id>/04-visuals/visual_manifest.json`:
 ```
 
 - **AI Video Clips (when `asset_type` is `veo_video_clip`):**
-  1. **Primary (`veo-3.1-lite` via `GEMINI_API_KEY` / `gemini-api-cli`):** Generate the locked start keyframe in Nano Banana 3 first (`<asset_id>_start.png`), then run Image-to-Video via Veo 3.1 Lite (`9:16`, 4s–6s) and save as `runs/<run_id>/04-visuals/<asset_id>.mp4`. Upgrade to `veo-3.1-fast` only if `render_mode: "final"` and explicitly requested.
+  1. **Primary (`veo-3.1-lite` via `GEMINI_API_KEY` / `skills/nano-banana-veo`):** Generate the locked start keyframe in Nano Banana 3 first (`<asset_id>_start.png`), then run Image-to-Video via Veo 3.1 Lite (`9:16`, 4s–6s) and save as `runs/<run_id>/04-visuals/<asset_id>.mp4`. Upgrade to `veo-3.1-fast` only if `render_mode: "final"` and explicitly requested.
   2. **Fallback (Static Keyframe):** If Veo returns rate-limit/503 errors after 3 exponential backoff retries, deliver `<asset_id>.png` from Nano Banana 3, mark `"status": "fallback"`, and instruct `video-editor` to apply HyperFrames push-in motion.
 
 ### Producer handoff receipt (return in chat)
