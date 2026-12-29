@@ -32,6 +32,7 @@ def _resolve_asset_path(raw_path: str, manifest_dir: Path) -> Path:
 
 
 def check_images(manifest_path: Path, min_bytes: int = MIN_IMAGE_BYTES_DEFAULT) -> dict[str, Any]:
+    """Validate every image listed in a visual_manifest.json file."""
     if not manifest_path.is_file():
         return {
             "manifest": manifest_path.as_posix(),
@@ -43,7 +44,7 @@ def check_images(manifest_path: Path, min_bytes: int = MIN_IMAGE_BYTES_DEFAULT) 
         }
 
     try:
-        payload = json.loads(manifest_path.read_text(encoding="utf-8"))
+        payload = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
     except json.JSONDecodeError as exc:
         return {
             "manifest": manifest_path.as_posix(),
@@ -262,10 +263,31 @@ def _measure_edge_silence(
     return round(leading, 2), round(trailing, 2), None
 
 
+def _empty_video_report(mp4_path: Path, error: str) -> dict[str, Any]:
+    return {
+        "file": mp4_path.as_posix(),
+        "width": None,
+        "height": None,
+        "fps": None,
+        "video_codec": None,
+        "pixel_format": None,
+        "audio_codec": None,
+        "duration_sec": None,
+        "audio_lufs": None,
+        "true_peak_dbtp": None,
+        "leading_silence_sec": None,
+        "trailing_silence_sec": None,
+        "file_size_mb": None,
+        "passed": False,
+        "issues": [error],
+        "checks": {},
+    }
+
+
 def check_video(
     mp4_path: Path,
     *,
-    target_duration: float,
+    target_duration: float | None = None,
     target_width: int = 1080,
     target_height: int = 1920,
     target_fps: float = 30.0,
@@ -276,26 +298,13 @@ def check_video(
     duration_tol: float = 1.5,
     max_edge_silence: float = 1.5,
 ) -> dict[str, Any]:
+    """Probe an MP4 with ffprobe and ffmpeg without fabricating missing values."""
     if not mp4_path.is_file():
-        return {
-            "file": mp4_path.as_posix(),
-            "passed": False,
-            "error": f"Video file not found: {mp4_path}",
-            "checks": {},
-            "measured_specs": {},
-            "issues_flagged": [f"Video file not found: {mp4_path}"],
-        }
+        return _empty_video_report(mp4_path, f"Video file not found: {mp4_path}")
 
     ffprobe_bin = shutil.which("ffprobe")
     if not ffprobe_bin:
-        return {
-            "file": mp4_path.as_posix(),
-            "passed": False,
-            "error": "ffprobe not found on PATH",
-            "checks": {},
-            "measured_specs": {},
-            "issues_flagged": ["ffprobe not found on PATH"],
-        }
+        return _empty_video_report(mp4_path, "ffprobe not found on PATH")
 
     probe = subprocess.run(
         [
@@ -316,16 +325,16 @@ def check_video(
         check=False,
     )
     if probe.returncode != 0 or not probe.stdout.strip():
-        return {
-            "file": mp4_path.as_posix(),
-            "passed": False,
-            "error": f"ffprobe failed (exit {probe.returncode}): {probe.stderr.strip()}",
-            "checks": {},
-            "measured_specs": {},
-            "issues_flagged": ["ffprobe failed to inspect video"],
-        }
+        return _empty_video_report(
+            mp4_path,
+            f"ffprobe failed (exit {probe.returncode}): {probe.stderr.strip() or 'no output'}",
+        )
 
-    data = json.loads(probe.stdout)
+    try:
+        data = json.loads(probe.stdout)
+    except json.JSONDecodeError as exc:
+        return _empty_video_report(mp4_path, f"Invalid ffprobe JSON: {exc}")
+
     streams = data.get("streams", [])
     fmt = data.get("format", {})
     v_stream = next((s for s in streams if s.get("codec_type") == "video"), None)
@@ -362,18 +371,19 @@ def check_video(
         if sil_err:
             issues.append(sil_err)
 
+    if target_duration is not None:
+        duration_ok = duration_sec is not None and abs(duration_sec - target_duration) <= duration_tol
+    else:
+        duration_ok = duration_sec is not None and duration_sec > 0
+
     checks = {
         "dimensions_ok": width == target_width and height == target_height,
         "fps_ok": fps is not None and abs(fps - target_fps) <= 0.5,
         "video_codec_ok": video_codec == target_video_codec,
         "pixel_format_ok": pixel_format == target_pixel_format,
         "audio_present": audio_codec is not None,
-        "duration_ok": (
-            duration_sec is not None and abs(duration_sec - target_duration) <= duration_tol
-        ),
-        "loudness_ok": (
-            audio_lufs is not None and abs(audio_lufs - lufs_target) <= lufs_tol
-        ),
+        "duration_ok": duration_ok,
+        "loudness_ok": audio_lufs is not None and abs(audio_lufs - lufs_target) <= lufs_tol,
         "edge_silence_ok": (
             leading_silence is not None
             and trailing_silence is not None
@@ -393,9 +403,12 @@ def check_video(
     if not checks["audio_present"]:
         issues.append("No audio stream detected")
     if not checks["duration_ok"]:
-        issues.append(
-            f"Duration {duration_sec}s outside target {target_duration}s +/- {duration_tol}s"
-        )
+        if target_duration is not None:
+            issues.append(
+                f"Duration {duration_sec}s outside target {target_duration}s +/- {duration_tol}s"
+            )
+        else:
+            issues.append(f"Invalid or missing video duration: {duration_sec}")
     if checks["audio_present"] and not checks["loudness_ok"]:
         issues.append(f"Loudness {audio_lufs} LUFS outside {lufs_target} +/- {lufs_tol} LUFS")
     if checks["audio_present"] and not checks["edge_silence_ok"]:
@@ -405,23 +418,21 @@ def check_video(
 
     return {
         "file": mp4_path.as_posix(),
+        "width": width,
+        "height": height,
+        "fps": fps,
+        "video_codec": video_codec,
+        "pixel_format": pixel_format,
+        "audio_codec": audio_codec,
+        "duration_sec": duration_sec,
+        "audio_lufs": audio_lufs,
+        "true_peak_dbtp": true_peak_dbtp,
+        "leading_silence_sec": leading_silence,
+        "trailing_silence_sec": trailing_silence,
+        "file_size_mb": file_size_mb,
         "passed": all(checks.values()),
+        "issues": issues,
         "checks": checks,
-        "measured_specs": {
-            "width": width,
-            "height": height,
-            "fps": fps,
-            "video_codec": video_codec,
-            "pixel_format": pixel_format,
-            "audio_codec": audio_codec,
-            "duration_sec": duration_sec,
-            "audio_lufs": audio_lufs,
-            "true_peak_dbtp": true_peak_dbtp,
-            "leading_silence_sec": leading_silence,
-            "trailing_silence_sec": trailing_silence,
-            "file_size_mb": file_size_mb,
-        },
-        "issues_flagged": issues,
     }
 
 
@@ -443,8 +454,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_vid.add_argument(
         "--target-duration",
         type=float,
-        required=True,
-        help="Expected video duration in seconds",
+        default=None,
+        help="Optional expected video duration in seconds",
     )
     p_vid.add_argument("--width", type=int, default=1080)
     p_vid.add_argument("--height", type=int, default=1920)

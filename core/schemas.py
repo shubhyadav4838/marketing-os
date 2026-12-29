@@ -8,18 +8,34 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
-DEFAULT_STAGES: tuple[str, ...] = (
+
+STAGE_ORDER: tuple[str, ...] = (
+    "brand-strategist",
+    "ig-researcher",
+    "video-reverse-engineer",
+    "creative-director",
+    "visual-assets",
+    "threejs-animator",
+    "audio-sfx",
+    "video-editor",
+)
+
+STAGE_FOLDERS: tuple[str, ...] = (
     "02-research",
     "03-direction",
     "04-visuals",
+    "04-threejs",
     "04-audio",
     "05-output",
 )
+DEFAULT_STAGES: tuple[str, ...] = STAGE_FOLDERS
 
 TargetFormat = Literal["reel", "carousel", "single_post"]
+ResearchMode = Literal["research", "reverse_engineer", "both"]
+VisualEngine = Literal["standard", "threejs_3d", "hybrid"]
 RenderMode = Literal["draft", "final"]
-StageStatus = Literal["pending", "done", "done_with_fallback", "blocked"]
-GateStatus = Literal["pending", "approved", "rejected"]
+StageStatus = Literal["pending", "in_progress", "done", "done_with_fallback", "blocked", "skipped"]
+ApprovalGateName = Literal["stage_3_direction_approved", "final_render_approved", "publish_approved"]
 ConfidenceLevel = Literal["high", "medium", "directional"]
 
 
@@ -61,6 +77,8 @@ class RunRequest(BaseModel):
     client: str
     channel: str = Field(default="instagram", min_length=1)
     target_format: TargetFormat
+    research_mode: ResearchMode = "research"
+    visual_engine: VisualEngine = "standard"
     render_mode: RenderMode = "draft"
     goal: str = ""
     reference_urls: list[str] = Field(default_factory=list)
@@ -74,7 +92,7 @@ class RunRequest(BaseModel):
         return _validate_slug(value)
 
 
-class StageEntry(BaseModel):
+class StageRecord(BaseModel):
     """Per-stage execution record stored inside RunState.stages."""
 
     model_config = ConfigDict(extra="forbid")
@@ -82,6 +100,7 @@ class StageEntry(BaseModel):
     status: StageStatus = "pending"
     artifacts: list[str] = Field(default_factory=list)
     updated_at: str | None = None
+    notes: str | None = None
 
 
 class ApprovalGates(BaseModel):
@@ -89,9 +108,9 @@ class ApprovalGates(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    direction_to_assets: GateStatus = "pending"
-    draft_to_final_render: GateStatus = "pending"
-    publish_or_spend: GateStatus = "pending"
+    stage_3_direction_approved: bool = False
+    final_render_approved: bool = False
+    publish_approved: bool = False
 
 
 class RunState(BaseModel):
@@ -101,10 +120,10 @@ class RunState(BaseModel):
 
     run_id: str = Field(min_length=1)
     client: str
-    current_stage: str = "02-research"
+    current_stage: str = STAGE_ORDER[0]
     approval_gates: ApprovalGates = Field(default_factory=ApprovalGates)
-    stages: dict[str, StageEntry] = Field(
-        default_factory=lambda: {stage: StageEntry() for stage in DEFAULT_STAGES}
+    stages: dict[str, StageRecord] = Field(
+        default_factory=lambda: {stage: StageRecord() for stage in STAGE_ORDER}
     )
 
     @field_validator("client")

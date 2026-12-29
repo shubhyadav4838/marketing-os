@@ -17,6 +17,7 @@ runs/
 
 # Environments & Caches
 .venv/
+.venv_watch/
 venv/
 __pycache__/
 *.pyc

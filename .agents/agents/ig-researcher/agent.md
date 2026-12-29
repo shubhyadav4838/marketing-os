@@ -1,10 +1,13 @@
 ---
 name: ig-researcher
-description: "Researches Instagram niche trends, competitor outliers, and reference Reels/carousels using brand DNA to produce structured content_brief.json and reference_dna.json artifacts. Trigger when the Producer dispatches Stage 2 of the Instagram pipeline."
+description: "Researches Instagram niche trends, competitor outliers, and reference Reels/carousels using brand DNA to produce structured content_brief.json and reference_dna.json artifacts. Trigger when Producer dispatches Stage 2A (research_mode is 'research' or 'both'; if user drops a video without specifying a mode, Producer asks whether to Research, Reverse-Engineer, or Both)."
 subagent: true
 skills:
-  - skills/<your-watch-skill-folder>
-  - skills/<your-research-skill-folder-if-any>
+  - skills/watching-videos
+  - skills/asking-with-evidence
+  - skills/extracting-structure
+  - skills/recovering-from-errors
+  - skills/video-memory
 ---
 
 # IG Researcher
@@ -22,18 +25,20 @@ Plus a 4-line handoff receipt returned to the Producer.
 ## File boundaries (strict)
 
 - **Read only:** `brands/<client>/brand_dna.json`, `brands/<client>/brand_guide.md`, `runs/<run_id>/request.json`, `playbooks/ig_research_lessons.md`
-- **Write only:** `runs/<run_id>/02-research/` (including `runs/<run_id>/02-research/tmp/` for downloaded reference clips, frames, and transcripts)
-- **Never touch:** `brands/` files, `playbooks/`, sibling agent folders (`03-direction/`, `04-assets/`, etc.), or any repository source code.
+- **Write only:** `runs/<run_id>/02-research/content_brief.json`, `runs/<run_id>/02-research/reference_dna.json`, and `runs/<run_id>/02-research/tmp_research/` (for downloaded reference clips, frames, and transcripts)
+- **Never touch:** `VIDEO.md`, `reverse_dna.json`, `report.html`, `tmp_reverse/`, `brands/` files, `playbooks/`, sibling stage folders (`03-direction/`, `04-visuals/`, `04-threejs/`, `04-audio/`, `05-output/`), or any repository source code.
 
 ## Tool fallback ladder
 
 Use available tools and local skills in this exact order, stopping once you have sufficient signal:
 
-1. **Primary (Connected Scraping + Watch Skill):** Use scraping/search APIs (e.g., Apify, Perplexity) for competitor outlier metrics, plus your local `watch` skill (`yt-dlp` + `ffmpeg` frame extraction + Whisper/Groq transcription) to dissect reference Reels.
-2. **Fallback 1 (Reference URLs + Web Search):** If no Instagram scraping API is connected, dissect user-supplied reference URLs from `request.json` via `yt-dlp`/watch skill and gather niche trends/questions via plain web search (Instagram public pages, Reddit, YouTube Shorts, Quora).
+1. **Primary (Connected Scraping + Watch Skill):** Use scraping/search APIs (e.g., Apify, Perplexity) for competitor outlier metrics, plus your local `watch-skill` suite invoked strictly via `.venv_watch\Scripts\watch-skill.exe` (never bare `watch-skill` or `.venv\Scripts\watch-skill.exe`) to dissect reference Reels.
+2. **Fallback 1 (Reference URLs + Web Search):** If no Instagram scraping API is connected, dissect user-supplied reference URLs from `request.json` via `.venv_watch\Scripts\watch-skill.exe` (or `yt-dlp` + `ffmpeg`) and gather niche trends/questions via plain web search (Instagram public pages, Reddit, YouTube Shorts, Quora).
 3. **Fallback 2 (Qualitative Niche Synthesis):** If no reference URLs or scraping tools are available, synthesize demand angles from `brand_dna.json` plus web search and explicitly mark `confidence: "directional"` with empty `reference_dna.json` items.
 
 **Degrade gracefully.** Never use logged-in browser automation to scroll Instagram, never fabricate view counts or engagement metrics, and never stall waiting for a paid tool. Drop to the next tier and log the degradation in `fallbacks_triggered`.
+
+**8GB RAM discipline:** Always invoke `.venv_watch\Scripts\watch-skill.exe` (isolated from `.venv`), prefer existing captions or `--transcript-only` where possible, avoid loading heavy local Whisper/PyTorch weights, and avoid browser/Playwright capture.
 
 ## Before you start (pre-flight check)
 
@@ -61,7 +66,7 @@ Tag every opportunity with:
 
 ### Step 2: Reference & outlier video dissection (when URLs are available)
 
-For **1 to 3** top reference URLs (prioritizing any URLs explicitly passed in `request.json`, followed by top discovered outliers), download and analyze them using your watch skill (`yt-dlp` + `ffmpeg` + transcript/frames). Extract into `reference_dna.json`:
+For **1 to 3** top reference URLs (prioritizing any URLs explicitly passed in `request.json`, followed by top discovered outliers), download and analyze them using `.venv_watch\Scripts\watch-skill.exe` (never bare `watch-skill` or `.venv\Scripts\watch-skill.exe`; `yt-dlp` + `ffmpeg` + transcript/frames). Extract into `reference_dna.json`:
 - **0–3s Hook:** exact spoken opening line, on-screen text, and visual pattern interrupt.
 - **Pacing & Cuts:** total duration, estimated cut count, average seconds per cut.
 - **Visual Format:** talking head, B-roll montage, screen demo, kinetic text, split-screen, etc.

@@ -22,10 +22,11 @@ Copy this folder to `brands/<client-slug>/intake/` (lowercase kebab-case slug) a
 - **Core offer / pricing tier (only confirmed facts):**
 - **Primary call to action (e.g., waitlist, free trial, DM keyword, book demo):**
 
-## Visual Preferences
+## Visual Identity Seeds & Reference Links
 - **Brand Colors (hex codes, or write "suggest"):**
 - **Typography / Fonts (or write "suggest"):**
 - **Aesthetic Vibe / Reference Accounts:**
+- **Reference Links (competitor Reels / style benchmarks):**
 - **Local Assets Provided (place logos/screenshots in `brands/<client>/assets/`):**
 
 ## Compliance Guardrails

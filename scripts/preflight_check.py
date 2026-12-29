@@ -2,38 +2,66 @@
 
 from __future__ import annotations
 
+import argparse
 import importlib.metadata
 import importlib.util
 import os
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+VENV_SCRIPTS_DIR = REPO_ROOT / ".venv" / "Scripts"
+VENV_WATCH_SCRIPTS_DIR = REPO_ROOT / ".venv_watch" / "Scripts"
+HYPERFRAMES_LAUNCHER = (
+    REPO_ROOT
+    / ".agents"
+    / "agents"
+    / "video-editor"
+    / "skills"
+    / "hyperframes"
+    / "scripts"
+    / "plugin-cli.mjs"
+)
 
-REQUIRED_BINARIES = ("python", "node", "ffmpeg", "ffprobe", "yt-dlp")
+REQUIRED_BINARIES = ("python", "node", "npm", "npx", "ffmpeg", "ffprobe", "yt-dlp")
 API_KEYS = (
     ("GEMINI_API_KEY", True),
     ("GROQ_API_KEY", False),
     ("ELEVENLABS_API_KEY", False),
     ("APIFY_API_TOKEN", False),
 )
-SUBAGENTS = (
+ACTIVE_SUBAGENTS = (
     "brand-strategist",
     "ig-researcher",
+    "video-reverse-engineer",
     "creative-director",
     "visual-assets",
     "audio-sfx",
     "video-editor",
 )
+PHASE4_SUBAGENTS = ("threejs-animator",)
 PLAYBOOKS = (
     "brand_strategy_lessons.md",
     "ig_research_lessons.md",
+    "video_reverse_engineer_lessons.md",
     "creative_direction_lessons.md",
     "visual_assets_lessons.md",
+    "threejs_animator_lessons.md",
     "audio_sfx_lessons.md",
     "video_editor_lessons.md",
 )
+
+
+def _find_binary(name: str) -> str | None:
+    """Locate a CLI binary in .venv/Scripts first, then system PATH."""
+    if VENV_SCRIPTS_DIR.is_dir():
+        for suffix in (".exe", ".cmd", ".bat", ""):
+            candidate = VENV_SCRIPTS_DIR / f"{name}{suffix}"
+            if candidate.is_file():
+                return str(candidate)
+    return shutil.which(name)
 
 
 def _read_env_keys(env_path: Path) -> dict[str, bool]:
@@ -47,7 +75,7 @@ def _read_env_keys(env_path: Path) -> dict[str, bool]:
         return {k: bool((v or "").strip()) for k, v in raw.items() if k}
 
     parsed: dict[str, bool] = {}
-    for line in env_path.read_text(encoding="utf-8").splitlines():
+    for line in env_path.read_text(encoding="utf-8-sig").splitlines():
         stripped = line.strip()
         if not stripped or stripped.startswith("#") or "=" not in stripped:
             continue
@@ -63,21 +91,92 @@ def _check_agents_root_file() -> tuple[bool, str]:
     return False, "AGENTS.md"
 
 
-def main() -> int:
+def _check_hyperframes_cached() -> str | None:
+    local_app = os.environ.get("LOCALAPPDATA")
+    if not local_app:
+        return None
+    npx_dir = Path(local_app) / "npm-cache" / "_npx"
+    if not npx_dir.is_dir():
+        return None
+    for pkg_json in npx_dir.glob("*/node_modules/hyperframes/package.json"):
+        return str(pkg_json.parent)
+    return None
+
+
+def _check_gitignore(failures: list[str]) -> None:
+    print("\n=== 7. Git Hygiene (.gitignore) ===")
+    gitignore_path = REPO_ROOT / ".gitignore"
+    if not gitignore_path.is_file():
+        print("  [MISSING] .gitignore not found")
+        failures.append("Missing .gitignore")
+        return
+
+    lines = [
+        line.strip()
+        for line in gitignore_path.read_text(encoding="utf-8").splitlines()
+        if line.strip() and not line.strip().startswith("#")
+    ]
+    env_rule = ".env" in lines or "/.env" in lines
+    runs_rule = "runs/" in lines or "runs" in lines or "/runs/" in lines
+    venv_watch_rule = ".venv_watch/" in lines or ".venv_watch" in lines or "/.venv_watch/" in lines
+
+    git_bin = shutil.which("git")
+    git_dir_exists = (REPO_ROOT / ".git").exists()
+
+    for target, has_rule in ((".env", env_rule), ("runs/", runs_rule), (".venv_watch/", venv_watch_rule)):
+        git_ignored: bool | None = None
+        if git_bin and git_dir_exists:
+            probe_target = target.rstrip("/")
+            proc = subprocess.run(
+                [git_bin, "check-ignore", "-q", probe_target],
+                cwd=REPO_ROOT,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                shell=False,
+                check=False,
+            )
+            git_ignored = proc.returncode == 0
+
+        ok = has_rule and (git_ignored is None or git_ignored)
+        if ok:
+            suffix = " (verified via git check-ignore)" if git_ignored else " (in .gitignore)"
+            print(f"  [OK]       {target} ignored{suffix}")
+        else:
+            print(f"  [MISSING]  {target} is not properly ignored by .gitignore")
+            failures.append(f".gitignore missing ignore rule for {target}")
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description="Marketing OS local preflight verification")
+    parser.add_argument(
+        "--strict-all-8",
+        action="store_true",
+        help="Require Phase 4 subagent (threejs-animator) to exist",
+    )
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
     failures: list[str] = []
 
-    print("=== 1. CLI Binaries on PATH ===")
+    print("=== 1. System CLI Binaries on PATH ===")
     for name in REQUIRED_BINARIES:
         found = shutil.which(name)
         if found:
-            print(f"  [OK]      {name} -> {found}")
+            print(f"  [OK]       {name} -> {found}")
         else:
-            print(f"  [MISSING] {name}")
+            print(f"  [MISSING]  {name}")
             failures.append(f"Missing CLI binary: {name}")
 
     print("\n=== 2. Python Runtime & Dependencies ===")
     py_ok = sys.version_info >= (3, 10)
-    print(f"  [{'OK' if py_ok else 'FAIL'}]{' ' * (4 if py_ok else 2)} Python {sys.version.split()[0]} (requires >= 3.10)")
+    print(
+        f"  [{'OK' if py_ok else 'FAIL':8}] "
+        f"Python {sys.version.split()[0]} (requires >= 3.10)"
+    )
     if not py_ok:
         failures.append("Python >= 3.10 required")
 
@@ -92,19 +191,19 @@ def main() -> int:
                 major = int(ver.split(".", 1)[0])
                 ok = major >= 2
             tag = "OK" if ok else "FAIL"
-            print(f"  [{tag:7}] {dist_name} ({ver})")
+            print(f"  [{tag:8}] {dist_name} ({ver})")
             if not ok:
                 failures.append(f"{dist_name} >= 2 required (found {ver})")
         else:
-            print(f"  [MISSING] {dist_name} (install via: pip install -r requirements.txt)")
+            print(f"  [MISSING]  {dist_name} (install via: pip install -r requirements.txt)")
             failures.append(f"Missing Python package: {dist_name}")
 
     print("\n=== 3. Environment & API Keys (.env) ===")
     env_path = REPO_ROOT / ".env"
     if env_path.is_file():
-        print(f"  [OK]      .env found ({env_path.name})")
+        print(f"  [OK]       .env found ({env_path.name})")
     else:
-        print("  [MISSING] .env not found (copy .env.example -> .env)")
+        print("  [MISSING]  .env not found (copy .env.example -> .env)")
         failures.append("Missing .env file")
 
     env_file_keys = _read_env_keys(env_path)
@@ -112,44 +211,82 @@ def main() -> int:
         is_set = env_file_keys.get(key, False) or bool(os.environ.get(key, "").strip())
         level = "REQUIRED" if required else "OPTIONAL"
         status = "SET" if is_set else "MISSING"
-        print(f"  [{status:7}] {key} ({level})")
+        print(f"  [{status:8}] {key} ({level})")
         if required and not is_set:
             failures.append(f"Missing required API key: {key}")
 
-    print("\n=== 4. Repository Spine & Subagent Specs ===")
+    print("\n=== 4. Core Agents & Spine Files ===")
     agents_ok, agents_name = _check_agents_root_file()
-    print(f"  [{'OK' if agents_ok else 'MISSING':7}] {agents_name}")
+    print(f"  [{'OK' if agents_ok else 'MISSING':8}] {agents_name}")
     if not agents_ok:
         failures.append("Missing AGENTS.md")
 
     learn_skill = REPO_ROOT / ".agents" / "skills" / "agency-learn" / "SKILL.md"
     learn_ok = learn_skill.is_file()
-    print(f"  [{'OK' if learn_ok else 'MISSING':7}] .agents/skills/agency-learn/SKILL.md")
+    print(f"  [{'OK' if learn_ok else 'MISSING':8}] .agents/skills/agency-learn/SKILL.md")
     if not learn_ok:
         failures.append("Missing .agents/skills/agency-learn/SKILL.md")
 
-    for agent in SUBAGENTS:
+    for agent in ACTIVE_SUBAGENTS:
         expected = REPO_ROOT / ".agents" / "agents" / agent / "agent.md"
         if expected.is_file():
-            print(f"  [OK]      .agents/agents/{agent}/agent.md")
+            print(f"  [OK]       .agents/agents/{agent}/agent.md")
         else:
             misplaced = REPO_ROOT / ".agents" / "agents" / agent / "skills" / "agent.md"
             hint = f" (found misplaced at .agents/agents/{agent}/skills/agent.md)" if misplaced.is_file() else ""
-            print(f"  [MISSING] .agents/agents/{agent}/agent.md{hint}")
+            print(f"  [MISSING]  .agents/agents/{agent}/agent.md{hint}")
             failures.append(f"Missing .agents/agents/{agent}/agent.md")
 
+    for agent in PHASE4_SUBAGENTS:
+        expected = REPO_ROOT / ".agents" / "agents" / agent / "agent.md"
+        if expected.is_file():
+            print(f"  [OK]       .agents/agents/{agent}/agent.md")
+        elif args.strict_all_8:
+            print(f"  [MISSING]  .agents/agents/{agent}/agent.md (required under --strict-all-8)")
+            failures.append(f"Missing .agents/agents/{agent}/agent.md")
+        else:
+            print(f"  [PENDING]  .agents/agents/{agent}/agent.md (Phase 4)")
+
+    print("\n=== 5. Skill Runtime CLIs (.venv, .venv_watch & PATH) ===")
+    for cli_name, expected_path, required_by in (
+        ("rea-video", VENV_SCRIPTS_DIR / "rea-video.exe", "video-reverse-engineer"),
+        ("watch-skill", VENV_WATCH_SCRIPTS_DIR / "watch-skill.exe", "ig-researcher, video-editor/the-loop"),
+    ):
+        if expected_path.is_file():
+            print(f"  [OK]       {cli_name} -> {expected_path} ({required_by})")
+        else:
+            print(f"  [MISSING]  {cli_name} expected at {expected_path} (required by {required_by})")
+            failures.append(f"Missing skill CLI: {expected_path.relative_to(REPO_ROOT).as_posix()} (required by {required_by})")
+
+    heygen_bin = _find_binary("heygen")
+    if heygen_bin:
+        print(f"  [OK]       heygen -> {heygen_bin} (audio-sfx/media-use (optional catalog search))")
+    else:
+        print("  [OPTIONAL] heygen -> not installed (audio-sfx/media-use (optional catalog search))")
+
+    if HYPERFRAMES_LAUNCHER.is_file() and shutil.which("node") and shutil.which("npx"):
+        cached = _check_hyperframes_cached()
+        cache_note = f"; cached at {cached}" if cached else "; downloads via npx on first run"
+        print(f"  [OK]       hyperframes launcher -> {HYPERFRAMES_LAUNCHER.relative_to(REPO_ROOT).as_posix()}{cache_note}")
+    else:
+        print("  [MISSING]  hyperframes launcher or node/npx runtime")
+        failures.append("Missing hyperframes plugin-cli.mjs or node/npx")
+
+    print("\n=== 6. Playbooks & Experiment Log ===")
     for pb in PLAYBOOKS:
         pb_path = REPO_ROOT / "playbooks" / pb
         ok = pb_path.is_file()
-        print(f"  [{'OK' if ok else 'MISSING':7}] playbooks/{pb}")
+        print(f"  [{'OK' if ok else 'MISSING':8}] playbooks/{pb}")
         if not ok:
             failures.append(f"Missing playbooks/{pb}")
 
     log_path = REPO_ROOT / "playbooks" / "experiment_log.jsonl"
     log_ok = log_path.is_file()
-    print(f"  [{'OK' if log_ok else 'MISSING':7}] playbooks/experiment_log.jsonl")
+    print(f"  [{'OK' if log_ok else 'MISSING':8}] playbooks/experiment_log.jsonl")
     if not log_ok:
         failures.append("Missing playbooks/experiment_log.jsonl")
+
+    _check_gitignore(failures)
 
     print("\n=== Summary ===")
     if failures:
@@ -158,7 +295,8 @@ def main() -> int:
             print(f"  - {item}")
         return 1
 
-    print("PREFLIGHT PASSED: environment and Phase 1 spine ready.")
+    scope_label = "all 8 agents" if args.strict_all_8 else "Phase 3 spine"
+    print(f"PREFLIGHT PASSED: environment and {scope_label} ready.")
     return 0
 
 
