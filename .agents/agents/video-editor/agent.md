@@ -42,7 +42,7 @@ Use available tools and local skills in this exact order:
 ## Before you start (pre-flight check)
 
 1. Verify `runs/<run_id>/03-direction/style_guide.md` and `storyboard.json` (or `carousel_spec.json`) exist and are valid JSON.
-2. Verify `runs/<run_id>/04-visuals/visual_manifest.json` exists and **every `asset_id` referenced in the storyboard exists as a non-empty file** in `04-visuals/`.
+2. Verify `runs/<run_id>/04-visuals/visual_manifest.json` exists and every `asset_id` listed in its `assets[]` exists as a non-empty file in `04-visuals/`. For any IDs listed in `delegated_to_threejs` (or shots tagged `asset_type: "threejs_scene"`), verify `runs/<run_id>/04-threejs/threejs_manifest.json` exists and every delegated scene file exists and is non-empty under `04-threejs/scenes/`.
 3. For Reels, verify `runs/<run_id>/04-audio/master_mix.wav` (or `.mp3`), `04-audio/timestamps.json`, and `04-audio/audio_manifest.json` exist.
 4. Read `playbooks/video_editor_lessons.md` (if present) and apply all active `/learn` rules (e.g., caption margins, font sizing, transition timing).
 5. **Fail fast:** If any required manifest, audio track, or visual asset is missing or 0 bytes, do not improvise placeholders—abort immediately and return `STATUS: BLOCKED` with the exact list of missing file paths to the Producer.

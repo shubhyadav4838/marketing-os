@@ -1,0 +1,31 @@
+Package: three
+Version: 0.188.0 (r188)
+License: MIT
+License-URL: https://github.com/mrdoob/three.js/blob/r188/LICENSE
+
+Source URLs (jsDelivr):
+- core/vendor/three/three.module.min.js
+  URL: https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.min.js
+  Original-SHA256: 1D4BF918CD8D09F37662715827004FA131E6C32B8366904BE726BFA5E60AA488 (401,053 bytes)
+  Patched-SHA256:  B74B28A24F10B831249A44A30BA0D5AF95FE2D737A8764687C19EA98E1FBAE0A (401,061 bytes)
+  Patch-Note: Replaced the 2 static ES module references `from"./three.core.js"`
+    with `from"./three.core.min.js"` because jsDelivr dynamically minified
+    `three@0.188.0/build/three.module.js` without rewriting its sibling core import.
+
+- core/vendor/three/three.core.min.js
+  URL: https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.core.min.js
+  SHA256: 4C673279324AD66FA90B465758A20FF7B5741DFD5A5DC0236CDD5E21481F179F (426,080 bytes)
+
+- core/vendor/three/addons/loaders/HDRLoader.js
+  URL: https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/loaders/HDRLoader.js
+  SHA256: 0986B578F9ACD14CEC74E5EE85E07F45E681B40BCD229A601A0391201F9B5FF1 (12,079 bytes)
+
+Local Import Map Snippet (for runs/<run_id>/04-threejs/scenes/<scene>.html):
+<script type="importmap">
+{
+  "imports": {
+    "three": "../../../../core/vendor/three/three.module.min.js",
+    "three/addons/": "../../../../core/vendor/three/addons/"
+  }
+}
+</script>

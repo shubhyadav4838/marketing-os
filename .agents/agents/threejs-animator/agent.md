@@ -27,44 +27,46 @@ Plus a 4-line handoff receipt returned to the Producer.
 
 ## File boundaries (strict)
 
-- **Read only:** `brands/<client>/brand_dna.json`, `runs/<run_id>/request.json`, `runs/<run_id>/03-direction/style_guide.md`, `runs/<run_id>/03-direction/storyboard.json`, `playbooks/threejs_animator_lessons.md`
-- **Write only:** `runs/<run_id>/04-threejs/` (`scenes/` HTML/JS modules + `threejs_manifest.json`)
+- **Read only:** `brands/<client>/brand_dna.json`, `core/vendor/three/` (vendored `three@0.188.0` runtime + `addons/loaders/HDRLoader.js`), `.cache/polyhaven/` (optional `1k` CC0 PBR textures and `.hdr` maps via `python -m core.polyhaven_client`), `runs/<run_id>/request.json`, `runs/<run_id>/03-direction/style_guide.md`, `runs/<run_id>/03-direction/storyboard.json`, `playbooks/threejs_animator_lessons.md`
+- **Write only:** `runs/<run_id>/04-threejs/` (`scenes/` HTML/JS modules + `threejs_manifest.json`) and `.cache/polyhaven/` (only when caching `1k` CC0 Poly Haven assets)
 - **Never touch:** `04-visuals/`, `04-audio/`, `05-output/`, `brands/`, `playbooks/`, `02-research/`, `03-direction/`, or any repository source code.
 
 ## Tool fallback ladder
 
 Use deterministic WebGL authoring in this exact order on an 8GB RAM / 4GB VRAM machine:
 
-1. **Primary (`THREE.WebGLRenderer` + Deterministic `timeSec` Scene Modules):** Build self-contained Three.js `WebGLRenderer` modules under `04-threejs/scenes/` synced to HyperFrames `timeSec` / frame number, using procedural geometry, stylized toon/PBR/glass materials, lightweight canvas textures, and `EffectComposer` postprocessing when needed.
+1. **Primary (`THREE.WebGLRenderer` + Vendored Three.js + Deterministic `timeSec` Scene Modules):** Build self-contained Three.js `WebGLRenderer` modules under `04-threejs/scenes/` synced to HyperFrames `timeSec` / frame number using vendored `core/vendor/three/three.module.min.js`, procedural geometry, stylized toon/PBR/glass materials, optional `1k` CC0 PBR textures or `.hdr` lighting pulled via `python -m core.polyhaven_client` (`HDRLoader`), and `EffectComposer` postprocessing when needed.
 2. **Fallback 1 (Lightweight Procedural Geometry / Shader Backdrop):** If complex multi-mesh lighting or postprocessing risks GPU timeout or VRAM exhaustion in headless Chromium, simplify passes (`EffectComposer` bloom/DOF off, lower shadow-map size `<= 1024`, fewer particles) while preserving `style_guide.md` palette and focal motion.
 3. **Fallback 2 (Canvas 2D / Static Fallback Signal):** If WebGL scene authoring cannot satisfy a shot cleanly, output a minimal deterministic 2D/WebGL fallback scene or explicitly mark `"status": "fallback"` in `threejs_manifest.json` and log in `fallbacks_triggered` so `video-editor` switches cleanly to `04-visuals/` plates.
 
 **Hard rendering invariants (never violate):**
 - Always use **`THREE.WebGLRenderer`**—NEVER `WebGPURenderer` or WebGPU TSL node pipelines (override any WebGPU sections in `threejs-shaders` or `threejs-postprocessing` because headless Chromium fails WebGPU).
+- Always import Three.js strictly from the local vendored **`core/vendor/three/three.module.min.js`** (backed by `three.core.min.js` and `core/vendor/three/addons/loaders/HDRLoader.js`) via a local `<script type="importmap">` — **NEVER** load from external CDNs (`cdn.jsdelivr.net`, `unpkg.com`).
 - Drive every transform, morph, shader uniform, particle, and camera rig strictly as a pure function of `timeSec` (or `frame / fps`)—NEVER rely on `requestAnimationFrame` wall-clock delta drift or unseeded `Math.random()`.
 - Honor Instagram canvas (`1080x1920` for 9:16 Reels, `1080x1350` for 4:5 Carousels) and safe zones (**Top 14%**, **Bottom 20%**, **Right 15%** clear of critical 3D heroes and labels).
-- Keep memory light on 8GB RAM / 4GB VRAM: no multi-GB HDRIs, no external `.glb`/CDN assets that fail offline, and dispose geometries/materials cleanly.
+- Keep memory light on 8GB RAM / 4GB VRAM: strictly use `1k` non-EXR textures/HDRIs from `core.polyhaven_client` (never `4k`/`8k`/`16k`/`.exr`), no external `.glb`/CDN assets, and dispose geometries/materials cleanly.
 
 ## Before you start (pre-flight check)
 
 1. Verify `runs/<run_id>/request.json`, `runs/<run_id>/03-direction/style_guide.md`, and `runs/<run_id>/03-direction/storyboard.json` exist and confirm `visual_engine` is `"threejs_3d"` or `"hybrid"`.
 2. Read `playbooks/threejs_animator_lessons.md` (if present) and apply all active `/agency-learn` rules.
-3. Identify every shot in `storyboard.json` assigned to 3D/WebGL rendering (or all visual beats if `visual_engine == "threejs_3d"`).
+3. Filter `storyboard.json` strictly to shots tagged **`asset_type == "threejs_scene"`** — skip all other shot types (`client_asset`, `polyhaven_texture`, `canvas_graphic`, `kinetic_typo`, `bespoke_ai_hero`), which are owned by `visual-assets` in `04-visuals/`.
 4. **Fail fast:** If `style_guide.md` or `storyboard.json` is missing or malformed, abort immediately and return `STATUS: BLOCKED` with the exact missing path to the Producer.
 
 ## Workflow
 
-### Step 1: Extract 3D scene queue & lock shared look tokens
+### Step 1: Extract `threejs_scene` queue & lock shared look tokens
 
-Read exact hex palette, lighting mood, and typography/safe-zone boundaries from `style_guide.md` and `brand_dna.json`. Map each 3D beat (`shot_id`, `duration_sec`, `motion_cue`, `safe_zone_position`) to a module filename under `runs/<run_id>/04-threejs/scenes/`.
+Filter `storyboard.json` to shots tagged `asset_type == "threejs_scene"`, then read exact hex palette, lighting mood, and typography/safe-zone boundaries from `style_guide.md` and `brand_dna.json`. Map each `threejs_scene` beat (`asset_id`, `shot_id`, `duration_sec`, `motion_cue`, `safe_zone_position`) to a module filename under `runs/<run_id>/04-threejs/scenes/`. Optionally cache `1k` CC0 PBR textures or `.hdr` lighting maps via `python -m core.polyhaven_client download`.
 
 ### Step 2: Author deterministic `WebGLRenderer` scenes
 
 For each scene module under `04-threejs/scenes/`:
-1. Initialize `THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance", preserveDrawingBuffer: true })` sized to `1080x1920` (or `1080x1350` for 4:5).
-2. Wire the HyperFrames `hf-seek` seek protocol (`window.addEventListener("hf-seek", (e) => renderAt(e.detail.time))` and initial `renderAt(0)`, plus `window.__hf.buildReady` for any async shader/setup promise) so seeking any frame renders the exact identical state deterministically.
-3. Frame 3D subjects inside the Instagram UI safe box (Top 14%, Bottom 20%, Right 15% unobstructed) with depth layers (subtle volumetric glow, rim lights, foreground/background separation).
-4. Bundle or self-contain geometry/shaders/procedural textures cleanly without fragile runtime CDN dependencies where offline rendering may run.
+1. Include a local `<script type="importmap">` mapping `"three"` to the local `core/vendor/three/three.module.min.js` and `"three/addons/"` to the local `core/vendor/three/addons/` folder (e.g., `"../../../../core/vendor/three/three.module.min.js"` and `"../../../../core/vendor/three/addons/"` from `runs/<run_id>/04-threejs/scenes/<file>.html`) so bare `'three'` and `'three/addons/loaders/HDRLoader.js'` imports resolve offline in headless Chromium without CDN access.
+2. Initialize `THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance", preserveDrawingBuffer: true })` sized to `1080x1920` (or `1080x1350` for 4:5).
+3. Wire the HyperFrames `hf-seek` seek protocol (`window.addEventListener("hf-seek", (e) => renderAt(e.detail.time))` and initial `renderAt(0)`, plus `window.__hf.buildReady` for any async shader/HDR setup promise) so seeking any frame renders the exact identical state deterministically.
+4. Frame 3D subjects inside the Instagram UI safe box (Top 14%, Bottom 20%, Right 15% unobstructed) with depth layers (subtle volumetric glow, rim lights, foreground/background separation).
+5. Self-contain geometry/shaders/procedural textures (or reference cached `1k` `.cache/polyhaven/` files locally) without runtime CDN dependencies.
 
 ### Step 3: Self-check & write `threejs_manifest.json`
 

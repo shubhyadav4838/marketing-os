@@ -69,7 +69,8 @@ Create a concise visual continuity bible that `visual-assets` and `video-editor`
 Break the concept into atomic shots (or slides) so `visual-assets` and `audio-sfx` can work **in parallel** from the exact same spec:
 - **Reel cut pacing:** Keep individual shots between **1.5 and 3.5 seconds** (typically **10 to 18 shots** total) so visual momentum never flatlines.
 - **Spoken script pacing:** Keep spoken copy at **2.2 to 2.7 words per second** so TTS never rushes or overflows a shot.
-- **Asset IDs:** Assign deterministic IDs (`shot-01`, `asset-bg-01`, `sfx-01`) so `visual-assets`, `audio-sfx`, and `video-editor` link files cleanly without guesswork.
+- **Asset IDs:** Assign deterministic IDs (`shot-01`, `asset-bg-01`, `sfx-01`) so `visual-assets`, `threejs-animator`, `audio-sfx`, and `video-editor` link files cleanly without guesswork.
+- **Asset Routing & Quota Cap:** Default SaaS, launch, and abstract shots to `threejs_scene`, `canvas_graphic`, `polyhaven_texture`, or `client_asset`, and cap `bespoke_ai_hero` at **max 2 shots per Reel** to protect free-tier Gemini quota.
 - **Parallel-ready prompts:** Every shot must include a self-contained `visual_prompt` (referencing style guide tokens), `on_screen_text`, `spoken_script`, `sfx_cue`, and `transition`.
 
 ### Step 4: Self-check & pacing math validation (always run)
@@ -79,6 +80,7 @@ Before writing the final handoff:
 2. Run the pacing check: `total_spoken_words / target_duration_sec <= 2.8`. Trim copy if it exceeds 2.8 words/sec.
 3. Confirm every shot has a unique `asset_id`, a non-empty `visual_prompt`, and a defined `safe_zone_position`.
 4. Confirm zero copyrighted trademark characters or direct verbatim copies from `reference_dna.json`.
+5. Confirm `bespoke_ai_hero` appears on at most **2 shots** per Reel and non-AI shots route to `threejs_scene`, `canvas_graphic`, `polyhaven_texture`, or `client_asset`.
 
 ## Output format
 
@@ -135,7 +137,7 @@ Run ID: [id] | Format: [9:16 Reel / 4:5 Carousel] | Target Duration/Slides: [X]
       "on_screen_text": "<max 4-6 punchy words>",
       "safe_zone_position": "center | upper-middle",
       "asset_id": "vis-01",
-      "asset_type": "nano_banana_keyframe | texture_pack | product_ui | kinetic_typo",
+      "asset_type": "client_asset | polyhaven_texture | canvas_graphic | threejs_scene | kinetic_typo | bespoke_ai_hero",
       "visual_prompt": "<self-contained image/scene prompt inheriting style_guide.md tokens>",
       "motion_cue": "<e.g., slow 8% push-in, quick zoom-cut>",
       "sfx_cue": "<e.g., subtle riser + crisp pop at 0.3s, or none>",

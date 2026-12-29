@@ -23,5 +23,6 @@ __pycache__/
 *.pyc
 node_modules/
 .pytest_cache/
+.cache/
 .DS_Store
 Thumbs.db
