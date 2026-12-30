@@ -42,7 +42,7 @@ Use available tools and local skills in this exact order:
 ## Before you start (pre-flight check)
 
 1. Verify `runs/<run_id>/03-direction/style_guide.md` and `storyboard.json` (or `carousel_spec.json`) exist and are valid JSON.
-2. Verify `runs/<run_id>/04-visuals/visual_manifest.json` exists and every `asset_id` listed in its `assets[]` exists as a non-empty file in `04-visuals/`. For any IDs listed in `delegated_to_threejs` (or shots tagged `asset_type: "threejs_scene"`), verify `runs/<run_id>/04-threejs/threejs_manifest.json` exists and every delegated scene file exists and is non-empty under `04-threejs/scenes/`.
+2. Verify `runs/<run_id>/04-visuals/visual_manifest.json` exists and every `asset_id` listed in its `assets[]` exists as a non-empty file in `04-visuals/`. For any IDs listed in `delegated_to_threejs` (or shots tagged `asset_type: "threejs_scene"`), verify `runs/<run_id>/04-threejs/threejs_manifest.json` exists and every delegated scene file exists and is non-empty under `04-threejs/scenes/`. Shots listed under `delegated_to_video_editor` (`asset_type: "animated_ui"`) are built natively as live HTML/SVG components inside `composition/` and do not require pre-baked static PNGs.
 3. For Reels, verify `runs/<run_id>/04-audio/master_mix.wav` (or `.mp3`), `04-audio/timestamps.json`, and `04-audio/audio_manifest.json` exist.
 4. Read `playbooks/video_editor_lessons.md` (if present) and apply all active `/learn` rules (e.g., caption margins, font sizing, transition timing).
 5. **Fail fast:** If any required manifest, audio track, or visual asset is missing or 0 bytes, do not improvise placeholders—abort immediately and return `STATUS: BLOCKED` with the exact list of missing file paths to the Producer.
@@ -55,12 +55,13 @@ Configure exact Instagram delivery specs from `style_guide.md`:
 - **Reels:** `1080x1920` (9:16), `30 fps`, H.264 (`yuv420p` for iOS/Android compatibility), AAC audio (`48 kHz`).
 - **Carousels / Posts:** `1080x1350` (4:5), PNG output per slide.
 - **Audio-First Sync (Reels):** Align shot cut points to `04-audio/timestamps.json` word boundaries so cuts land naturally on phrasing and never slice mid-word. Keep caption bursts at **max 4 to 6 words**, synced tightly to spoken words.
-- **Hard Safe Zones:** Keep all captions, headlines, and focal subjects outside Instagram's UI overlay zones (**Top 14%**, **Bottom 20%**, **Right 15%**).
+- **Hard Safe Zones & Square-in-9:16 Captions:** Keep all captions, headlines, and focal subjects outside Instagram's UI overlay zones (**Top 14%**, **Bottom 20%**, **Right 15%**). For Square-in-9:16 Reels, style bottom captions as **horizontally centered bold editorial typography** in the bottom black bar (`y: 1470–1530px`, clean drop shadow, zero left-aligned pill box); suppress bottom captions on shots carrying integrated `kinetic_typo` headlines per `[CD-002]`.
 
 ### Step 2: Assemble composition & run automated pre-render checks (always run)
 
-Wire all shots, visual assets, motion cues (`push-in`, `zoom-cut`), transitions, captions, and `master_mix.wav` inside `runs/<run_id>/05-output/composition/`.
-- If using HyperFrames, run `lint` and `check --json` to catch text overflow, contrast failures, dead/static frames (`> 3.5s` without motion), or missing media paths.
+Wire all shots, visual assets, live `animated_ui` HTML/SVG cards, motion cues (`push-in`, `zoom-cut`), `3–5` frame (`0.10–0.17s`) micro-transitions (quick scale punch, wipe, or flash-cut) at act boundaries, centered captions, and `master_mix.wav` inside `runs/<run_id>/05-output/composition/`.
+- **Zero Static Frames Gate:** Every shot in `composition/` MUST contain either live WebGL (`threejs_scene`) or active GSAP/CSS keyframe motion spanning 100% of the shot's duration (subtle `1.0 -> 1.07` Ken Burns drift, staggered element reveals, live SVG/HUD animation, or film-grain/light sweep). Never leave any `<img>` sitting completely static across consecutive frames.
+- If using HyperFrames, run `lint` and `check --json` to catch text overflow, contrast failures, dead/static frames, or missing media paths.
 - Perform at most **2 auto-fix passes** on failed lint/layout checks before escalating unresolved issues in `qa_report.json`.
 
 ### Step 3: Capture inspection snapshots & render (always run)
@@ -79,7 +80,7 @@ Run `ffprobe` (and `ffmpeg` loudnorm/silencedetect if available) against `final.
 - **Dimensions & Codec:** Exact `1080x1920`, `h264`, `yuv420p`, `30 fps`.
 - **Duration Accuracy:** Within `± 1.5 seconds` of `storyboard.json`'s `target_duration_sec` and matched to `master_mix.wav` (`<= 0.5s` drift).
 - **Audio Presence & Levels:** Non-empty audio track, integrated loudness within `-14 LUFS ± 2.5 LU`, no dead silence `> 1.5s` at start or end.
-- **Visual Sanity:** Visually inspect `preview_frames/` to confirm captions are legible, unclipped, and inside safe zones.
+- **Visual Sanity & Zero Static Frames:** Visually inspect `preview_frames/` and verify consecutive shot frames to confirm zero static/frozen images, legible centered captions inside safe zones, and crisp foreground contrast.
 
 Write all measured values (never guessed values) into `runs/<run_id>/05-output/qa_report.json`.
 

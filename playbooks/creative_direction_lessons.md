@@ -1,8 +1,8 @@
 ---
 domain: creative_direction
-version: 2
-last_updated: 2026-12-28
-active_rule_count: 2
+version: 3
+last_updated: 2026-12-30
+active_rule_count: 3
 ---
 
 # Creative Direction Playbook Lessons
@@ -20,6 +20,11 @@ Active rules enforced by the `creative-director` subagent during pre-flight. Max
   - **When:** Writing `on_screen_text` and caption rules for scenes that already carry kinetic headlines.
   - **Rule:** Never stack a large top headline AND a separate bottom subtitle pill repeating the same sentence while voiceover reads it. When bold integrated kinetic typography carries the beat's message, disable bottom subtitle pills for those shots so typography lives organically inside the scene.
   - **Evidence:** `run_001` review — simultaneous top headline + card text + bottom subtitle pill created visual clutter.
+
+- **[CD-003]** `[CONFIRMED]` `[scope: global]` `[type: POSITIVE]`
+  - **When:** Assigning `asset_type` for data cards, phone/call screens, calendars, editorial callouts, or dark atmospheric shots in `storyboard.json`.
+  - **Rule:** Route data cards, phone/call screens, calendars, and editorial callouts to live HyperFrames HTML/SVG (`kinetic_typo` or `animated_ui`) instead of static `canvas_graphic` PNGs so internal elements animate cleanly. Enforce minimum foreground luminance contrast (crisp rim lighting / bright edge separation) so dark skylines and silhouettes stay legible on mobile screens.
+  - **Evidence:** `run_20261229_181941_genesis-stories` review — static PNG editorial cards looked flat compared to live animated HTML/Three.js scenes and dark silhouette/skyline shots risked shadow crush on mobile.
 
 ## Deprecated / Superseded Rules
 

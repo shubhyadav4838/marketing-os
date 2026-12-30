@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "track_schema": {
+    "id": "string (unique kebab-case track identifier)",
+    "file": "string (filename inside core/assets/music/, e.g. tech-pulse-120.wav)",
+    "mood": "string (e.g. driving documentary pulse, tense minimal tech)",
+    "bpm": "number (e.g. 120)",
+    "energy": "low | medium | high",
+    "license": "string (e.g. CC0, Pixabay Content License, Royalty-Free)"
+  },
+  "tracks": []
+}

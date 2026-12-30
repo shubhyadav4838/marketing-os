@@ -29,9 +29,9 @@ Plus a 4-line handoff receipt returned to the Producer.
 
 Use tools in this strict order on an 8GB RAM budget:
 
-1. **Primary (`rea-video` CLI + `GEMINI_API_KEY`):** Run `.venv\Scripts\rea-video.exe` with `--vlm --lang en` using `GEMINI_API_KEY` from `.env` (never install or load local Whisper/PyTorch weights on 8GB RAM) on a local `.mp4` or anonymous `yt-dlp` download inside `runs/<run_id>/02-research/tmp_reverse/`.
+1. **Primary (`rea-video` CLI + `GEMINI_API_KEY`):** Run `.venv\Scripts\rea-video.exe --env-file .env --lang en` with `decompose ... --vlm --lang en --no-asr` using `GEMINI_API_KEY` from `.env` (never install or load local Whisper/PyTorch weights on 8GB RAM) on a local `.mp4` or anonymous `yt-dlp` download inside `runs/<run_id>/02-research/tmp_reverse/`.
 2. **Fallback 1 (Anonymous `yt-dlp` Blocked -> Fail Fast):** If Instagram or the source platform blocks anonymous `yt-dlp` download, do not use logged-in browser automation—abort immediately with `STATUS: BLOCKED` telling the Producer to ask the user to drop the `.mp4` file into `runs/<run_id>/02-research/tmp_reverse/`.
-3. **Fallback 2 (No VLM Key / Partial Shot Uncertainty):** If `GEMINI_API_KEY` VLM inspection fails or cannot run, report offline deterministic signals only, mark uncertain shots honestly, and set `confidence: "directional"` in `reverse_dna.json`. Never fabricate shot breakdowns or timestamps.
+3. **Fallback 2 (Quota-Safe Native Vision Fallback on `429`/`503`):** If `.env` `GEMINI_API_KEY` returns HTTP `429` or `503` during `rea-video` shot captioning/VLM passes, extract local scene-cut contact sheets (`ffmpeg` scene detection / `rea-video` `shots/` + `storyboard.jpg`) and transcript (`yt-dlp` captions or audio transcript) and inspect keyframes directly using **Antigravity's native vision** to complete 100% of shots into `VIDEO.md` and `reverse_dna.json` (logging `"native_vision_vlm_fallback"` in `fallbacks_triggered`). If neither VLM nor vision inspection can run, report offline deterministic signals honestly with `confidence: "directional"`—never fabricate shot breakdowns or timestamps.
 
 **Degrade gracefully.** Never guess shot counts, production methods, timestamps, or audio cues when decomposition failed. Log every degraded step in `fallbacks_triggered`.
 
@@ -50,7 +50,7 @@ If a local `.mp4` is already present in `runs/<run_id>/02-research/tmp_reverse/`
 
 ### Step 2: Decompose shot-by-shot via `rea-video`
 
-Run `.venv\Scripts\rea-video.exe decompose <mp4_path> -o runs/<run_id>/02-research/tmp_reverse/out --env-file .env --vlm --lang en`, then run `.venv\Scripts\rea-video.exe summary runs/<run_id>/02-research/tmp_reverse/out/breakdown.json`. Read `VIDEO.md` and `video/*.md` layer by layer (not the raw `breakdown.json` dump) and inspect extracted keyframe contact sheets where confidence is low.
+Run `.venv\Scripts\rea-video.exe --env-file .env --lang en decompose <mp4_path> -o runs/<run_id>/02-research/tmp_reverse/out --vlm --lang en --no-asr`, then run `.venv\Scripts\rea-video.exe summary runs/<run_id>/02-research/tmp_reverse/out/breakdown.json`. Read `VIDEO.md` and `video/*.md` layer by layer (not the raw `breakdown.json` dump). If `rea-video` hits HTTP `429`/`503` on `.env` `GEMINI_API_KEY` and leaves uncaptioned shots, extract local `ffmpeg` scene-cut contact sheets (or inspect `shots/` + `storyboard.jpg`) plus `yt-dlp` / audio transcript and inspect keyframes directly with Antigravity's native vision to complete 100% of shots into `VIDEO.md`.
 
 ### Step 3: Distill `VIDEO.md` & `reverse_dna.json`
 

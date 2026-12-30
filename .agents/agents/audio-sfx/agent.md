@@ -26,7 +26,7 @@ Plus a 4-line handoff receipt returned to the Producer.
 
 ## File boundaries (strict)
 
-- **Read only:** `brands/<client>/brand_dna.json`, `runs/<run_id>/request.json`, `runs/<run_id>/03-direction/style_guide.md`, `runs/<run_id>/03-direction/storyboard.json`, `playbooks/audio_sfx_lessons.md`
+- **Read only:** `brands/<client>/brand_dna.json`, `brands/<client>/assets/music/`, `core/assets/music/`, `runs/<run_id>/request.json`, `runs/<run_id>/03-direction/style_guide.md`, `runs/<run_id>/03-direction/storyboard.json`, `playbooks/audio_sfx_lessons.md`
 - **Write only:** `runs/<run_id>/04-audio/`
 - **Never touch:** `brands/`, `playbooks/`, `02-research/`, `03-direction/`, `04-visuals/`, `04-threejs/`, `05-output/`, or any repository source code.
 
@@ -41,10 +41,14 @@ Use available tools and local skills per audio layer in this exact order:
 - **Word-Level Timestamps:**
   1. **Primary:** Native alignment returned by TTS provider or Groq/ElevenLabs Whisper (`speech-to-text`) word timestamps.
   2. **Fallback 1:** Local Whisper / proportional word-duration alignment derived from measured `ffprobe` voiceover duration (marked `confidence: "directional"`).
-- **SFX & Background Music:**
-  1. **Primary:** ElevenLabs (`skills/sound-effects` + `skills/music`) or Gemini Lyria music.
-  2. **Fallback 1:** Local royalty-free SFX/music library (if present under `assets/audio_library/`) or procedural FFmpeg risers/whooshes.
-  3. **Fallback 2 (Voiceover-Only Mix):** If no music/SFX source is available, deliver a crisp normalized voiceover master (`master_mix.wav`), set `STATUS: DONE_WITH_FALLBACK`, and log the missing layers.
+- **SFX:**
+  1. **Primary:** ElevenLabs (`skills/sound-effects` via `.venv\Scripts\python.exe -m core.elevenlabs_audio sfx`).
+  2. **Fallback 1:** Local royalty-free SFX library (if present) or procedural Python/FFmpeg risers, hits, and tactile ticks.
+- **Background Music (`bg_music.wav`):**
+  1. **Tier 1 (Local Curated Music Library):** Match a royalty-free track from `brands/<client>/assets/music/` first, then `core/assets/music/catalog.json` (preferring `115–124 BPM` driving documentary pulse beds for founder/tech Reels); loop/trim cleanly with FFmpeg crossfades and act-based volume automation.
+  2. **Tier 2 (Procedural Documentary Pulse — `core.procedural_music`):** Run `.venv\Scripts\python.exe -m core.procedural_music --duration <sec> --bpm 120 --out runs/<run_id>/04-audio/music/bg_music.wav` to synthesize a subtle `118–122 BPM` muted kick/sub-bass pulse + tight arpeggiated tension motif + act-based intensity ramp (NO slow sleepy ambient drones), cleanly sidechain-ducked under voiceover.
+  3. **Tier 3 (Disabled on Free Tier — ElevenLabs Music):** ElevenLabs Music (`402 paid_plan_required`) is disabled by default unless `ELEVENLABS_MUSIC_PAID=true` is explicitly set in `.env`, so runs never waste API calls hitting `402`.
+- **Voiceover-Only Emergency Fallback:** If no music/SFX source is available, deliver a crisp normalized voiceover master (`master_mix.wav`), set `STATUS: DONE_WITH_FALLBACK`, and log the missing layers.
 
 **Degrade gracefully.** Never output clipped audio, skip `timestamps.json`, or fabricate loudness readings.
 
@@ -70,7 +74,7 @@ Run forced alignment / Whisper transcription on the trimmed `vo_full.wav` to pro
 ### Step 3: Generate SFX & background music stems (when specified)
 
 1. Inspect `shots[].sfx_cue` (ignore `"none"`). Cap distinct SFX cues at **1 per transition/key emphasis** (typically **3 to 6 hits total** per 30s Reel) so the mix stays punchy, never cluttered. Save each stem under `runs/<run_id>/04-audio/sfx/<shot_id>_sfx.wav`.
-2. Generate or select one instrumental loop matching `storyboard.json`'s `music_direction` (mood + BPM), trimmed to exact master duration + a clean `0.8s` fade-out at the end. Save under `runs/<run_id>/04-audio/music/bg_music.wav`.
+2. Resolve `runs/<run_id>/04-audio/music/bg_music.wav` via the music fallback ladder: check `brands/<client>/assets/music/` and `core/assets/music/catalog.json` (Tier 1) first using FFmpeg crossfade loops + act-based gain automation; otherwise run `.venv\Scripts\python.exe -m core.procedural_music --duration <sec> --bpm 120 --out runs/<run_id>/04-audio/music/bg_music.wav` (Tier 2, targeting `118–122 BPM` driving documentary pulse rather than slow ambient drones). Never call ElevenLabs Music unless `ELEVENLABS_MUSIC_PAID=true` is set in `.env`. Trim cleanly to exact master duration with a short `<= 0.35s` end fade so trailing edge silence stays `< 1.5s`.
 
 ### Step 4: Mix, duck, normalize & validate with FFmpeg/FFprobe (always run for Reels)
 

@@ -37,13 +37,15 @@ Use available tools and local skills in this exact 5-tier order:
 2. **Tier 2 — Poly Haven CC0 (`python -m core.polyhaven_client`):** Resolve `polyhaven_texture` / `texture_pack` via `1k` CC0 textures/backdrops cached in `.cache/polyhaven/` (strictly `1k` `jpg`/`png` maps; **NEVER** download `4k`, `8k`, `16k`, or `.exr` files).
 3. **Tier 3 — `canvas-design` & Procedural Brand Plates (`skills/canvas-design` + Pillow/FFmpeg):** Resolve `canvas_graphic`, `product_ui`, and `kinetic_typo` into crisp high-craft graphics, editorial cards, UI feature plates, and brand-token gradient/grain backdrops.
 4. **Tier 4 — Stock B-Roll *(PAUSED)*:** Pixabay/stock API integration is currently paused. Check `brands/<client>/assets/broll/` for client-provided clips first; otherwise degrade cleanly to Tier 3 without stalling.
-5. **Tier 5 — Nano Banana 3 Reserve (`skills/nano-banana-veo` / `core.veo_bridge`):** Call `gemini-nano-banana-3` **ONLY** for `asset_type == "bespoke_ai_hero"` at `1K` draft resolution (upgrade to `2K` only when `request.json` sets `render_mode: "final"`). Call `veo-3.1-lite` only when a shot explicitly requests AI video (`veo_video_clip`, honoring `max_ai_video_shots`).
-   - **Transient `503` Retry:** Retry up to **2 times** with exponential backoff (`3s -> 8s`).
+5. **Tier 5 — Antigravity Native `generate_image` First (`bespoke_ai_hero`), Headless `veo_bridge` Secondary:** Invoke **Antigravity's native `generate_image` tool FIRST** (using Antigravity workspace quota with `0` `.env` Gemini `429` hits) for `asset_type == "bespoke_ai_hero"` at `1K` draft resolution (`2K` only when `request.json` sets `render_mode: "final"`). Keep `skills/nano-banana-veo` / `core.veo_bridge` (`.env` `GEMINI_API_KEY`) strictly as a secondary headless fallback (and for `veo_video_clip`, honoring `max_ai_video_shots`).
+   - **Transient `503` Retry:** Retry secondary `core.veo_bridge` calls up to **2 times** with exponential backoff (`3s -> 8s`).
    - **`429 RESOURCE_EXHAUSTED` Instant Fallback:** Perform **0 retries** — immediately fall back to **Tier 2** (Poly Haven `1k` backdrop) + **Tier 3** (`canvas-design` / procedural brand plate) and log `"gemini_429_fallback"` in `fallbacks_triggered`.
+   - **Layered Rim-Lit Fallback Craft:** Any fallback silhouette or editorial plate MUST use high-contrast rim lighting (never crushed near-black shadows) and output layered/transparent PNGs (`has_alpha: true` foreground cutouts + separate backdrop where possible) so `video-editor` can animate foreground and background independently.
 
-**Parallel Isolation Rule (`threejs_scene`):**
-- Shots tagged `asset_type == "threejs_scene"` are owned exclusively by `threejs-animator` (`runs/<run_id>/04-threejs/`) and **MUST be skipped** by `visual-assets`.
-- Do **NOT** generate PNGs for `threejs_scene` shots and do **NOT** put them in `assets[]` or count them in `total_assets_expected` / `total_assets_generated`. Instead, record them in top-level `"delegated_to_threejs"` so `core/media_qa.py check-images` and `video-editor` see clean non-overlapping ownership.
+**Parallel Isolation Rules (`threejs_scene` & `animated_ui`):**
+- Shots tagged `asset_type == "threejs_scene"` are owned exclusively by `threejs-animator` (`runs/<run_id>/04-threejs/`) and **MUST be skipped** by `visual-assets`. Record them in top-level `"delegated_to_threejs"`.
+- Shots tagged `asset_type == "animated_ui"` are owned natively by `video-editor` (`runs/<run_id>/05-output/composition/`) as live HyperFrames HTML/SVG cards and **MUST be skipped** by `visual-assets`. Record them in top-level `"delegated_to_video_editor"`.
+- Do **NOT** generate PNGs for `threejs_scene` or `animated_ui` shots and do **NOT** put them in `assets[]` or count them in `total_assets_expected` / `total_assets_generated`, so `core/media_qa.py check-images` and `video-editor` see clean non-overlapping ownership.
 
 **Degrade gracefully.** Never silently skip an owned `asset_id`, leave a 0-byte file, or invent a fake file path. Every owned `asset_id` in the storyboard must resolve to a real, non-empty image file on disk.
 
@@ -60,11 +62,12 @@ Use available tools and local skills in this exact 5-tier order:
 
 Parse every unique `asset_id` from `storyboard.json` (or `carousel_spec.json`) and route strictly by `asset_type`:
 - **`threejs_scene` -> SKIP (`delegated_to_threejs`):** Leave exclusively for `threejs-animator` (`04-threejs/`).
+- **`animated_ui` -> SKIP (`delegated_to_video_editor`):** Leave exclusively for `video-editor` (`05-output/composition/`) as live HyperFrames HTML/SVG cards.
 - **`client_asset` -> Tier 1:** Copy/frame real product photos, logos, or UI screenshots from `brands/<client>/assets/`.
 - **`polyhaven_texture` / `texture_pack` -> Tier 2:** Search/download `1k` CC0 textures via `python -m core.polyhaven_client` (cached in `.cache/polyhaven/`) and crop/compose to `1080x1920` or `1080x1350`.
 - **`canvas_graphic` / `product_ui` / `kinetic_typo` -> Tier 3:** Author clean graphic cards, UI plates, or brand-palette gradient/grain plates via `skills/canvas-design` + Pillow/FFmpeg so `video-editor` captions stay razor-sharp.
 - **B-Roll requests -> Tier 4 *(PAUSED)*:** Use `brands/<client>/assets/broll/` if present, otherwise resolve with Tier 3 graphic/plate + log fallback.
-- **`bespoke_ai_hero` -> Tier 5 (Reserve):** Generate via `gemini-nano-banana-3` (`skills/nano-banana-veo` / `core.veo_bridge`) using `style_guide.md` tokens and anchor references; apply `503` retry (`2` retries: `3s -> 8s`) or immediate `429` fallback (`0` retries -> Tier 2 + Tier 3, logging `"gemini_429_fallback"`).
+- **`bespoke_ai_hero` -> Tier 5 (Reserve):** Invoke Antigravity native `generate_image` first (`core.veo_bridge` / `gemini-nano-banana-3` only as secondary headless fallback) using `style_guide.md` tokens and anchor references; apply `503` retry (`2` retries: `3s -> 8s`) or immediate `429` fallback (`0` retries -> Tier 2 + Tier 3 high-contrast rim-lit layered plate, logging `"gemini_429_fallback"`).
 
 ### Step 2: Enforce safe-zone composition & brand consistency (always run)
 
@@ -79,7 +82,7 @@ For every owned asset generated or formatted:
 Before writing `visual_manifest.json`, verify every single owned `asset_id` in `assets[]`:
 1. File exists on disk and size `> 10 KB` (no empty or corrupted PNGs).
 2. Aspect ratio matches target format (`9:16` for Reels, `4:5` for Carousels; or transparent PNG for overlay cutouts).
-3. Confirm all `threejs_scene` shots are recorded only in `delegated_to_threejs` (never duplicated in `assets[]`) and spot-check key frames for legible safe zones, palette lock, and absence of artifacts—regenerate at most **once**.
+3. Confirm `threejs_scene` shots are recorded only in `delegated_to_threejs` and `animated_ui` shots only in `delegated_to_video_editor` (never duplicated in `assets[]`), and spot-check key frames for legible safe zones, rim contrast, palette lock, and absence of artifacts—regenerate at most **once**.
 
 ## Output format
 
@@ -100,6 +103,13 @@ Save manifest to `runs/<run_id>/04-visuals/visual_manifest.json`:
       "asset_id": "scene-01",
       "asset_type": "threejs_scene",
       "delegated_to": "threejs-animator"
+    }
+  ],
+  "delegated_to_video_editor": [
+    {
+      "asset_id": "ui-01",
+      "asset_type": "animated_ui",
+      "delegated_to": "video-editor"
     }
   ],
   "assets": [

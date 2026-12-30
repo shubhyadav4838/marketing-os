@@ -50,7 +50,7 @@ Use deterministic WebGL authoring in this exact order on an 8GB RAM / 4GB VRAM m
 
 1. Verify `runs/<run_id>/request.json`, `runs/<run_id>/03-direction/style_guide.md`, and `runs/<run_id>/03-direction/storyboard.json` exist and confirm `visual_engine` is `"threejs_3d"` or `"hybrid"`.
 2. Read `playbooks/threejs_animator_lessons.md` (if present) and apply all active `/agency-learn` rules.
-3. Filter `storyboard.json` strictly to shots tagged **`asset_type == "threejs_scene"`** — skip all other shot types (`client_asset`, `polyhaven_texture`, `canvas_graphic`, `kinetic_typo`, `bespoke_ai_hero`), which are owned by `visual-assets` in `04-visuals/`.
+3. Filter `storyboard.json` strictly to shots tagged **`asset_type == "threejs_scene"`** — skip all other shot types (`client_asset`, `polyhaven_texture`, `canvas_graphic`, `kinetic_typo`, `animated_ui`, `bespoke_ai_hero`), which are owned by `visual-assets` in `04-visuals/` (or `video-editor` in `05-output/` for `animated_ui`).
 4. **Fail fast:** If `style_guide.md` or `storyboard.json` is missing or malformed, abort immediately and return `STATUS: BLOCKED` with the exact missing path to the Producer.
 
 ## Workflow
