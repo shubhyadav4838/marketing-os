@@ -66,10 +66,11 @@ Use available tools and local skills per audio layer in this exact order:
 1. Concatenate `shots[].spoken_script` (inserting clean punctuation pauses between beats) and synthesize `runs/<run_id>/04-audio/voiceover/vo_full.wav` at `48 kHz`.
 2. Strip leading/trailing silence `> 0.15s` via FFmpeg so the Reel hits immediately on frame 1 (critical for 0–3s retention).
 3. Check measured duration via `ffprobe`: if voiceover duration deviates by `> 2.5 seconds` from `storyboard.json`'s `target_duration_sec`, apply subtle FFmpeg `atempo` adjustment (capped strictly between `0.95x` and `1.08x` so pitch/naturalness never distorts) or log a pacing warning for `video-editor`.
+4. Preserve clean `0.15s–0.30s` natural breath micro-pauses on `open_master`/`bridge_reopen` loop turns (while still keeping leading silence at `0.0s` `<= 0.15s`) so curiosity gaps land cleanly.
 
 ### Step 2: Generate word-level `timestamps.json` (always run for Reels)
 
-Run forced alignment / Whisper transcription on the trimmed `vo_full.wav` to produce exact `start_sec` and `end_sec` for every spoken word, plus mapped `shot_timings[]` aligned to each `shot_id` in `storyboard.json`.
+Run forced alignment / Whisper transcription on the trimmed `vo_full.wav` to produce exact `start_sec` and `end_sec` for every spoken word, plus mapped `shot_timings[]` aligned to each `shot_id` in `storyboard.json`. Guarantee accurate `shot_id` tagging on every word entry in `words[]` so `video-editor` can match `trigger_word` spans deterministically by position within each shot.
 
 ### Step 3: Generate SFX & background music stems (when specified)
 

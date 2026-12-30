@@ -67,6 +67,7 @@ For each scene module under `04-threejs/scenes/`:
 3. Wire the HyperFrames `hf-seek` seek protocol (`window.addEventListener("hf-seek", (e) => renderAt(e.detail.time))` and initial `renderAt(0)`, plus `window.__hf.buildReady` for any async shader/HDR setup promise) so seeking any frame renders the exact identical state deterministically.
 4. Frame 3D subjects inside the Instagram UI safe box (Top 14%, Bottom 20%, Right 15% unobstructed) with depth layers (subtle volumetric glow, rim lights, foreground/background separation).
 5. Self-contain geometry/shaders/procedural textures (or reference cached `1k` `.cache/polyhaven/` files locally) without runtime CDN dependencies.
+6. Respect any non-empty `visual_withhold` field in camera framing and prop visibility so payoff objects remain off-frame, silhouetted, or occluded until their reveal beat.
 
 ### Step 3: Self-check & write `threejs_manifest.json`
 

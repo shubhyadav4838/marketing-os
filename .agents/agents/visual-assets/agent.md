@@ -73,6 +73,7 @@ Parse every unique `asset_id` from `storyboard.json` (or `carousel_spec.json`) a
 
 For every owned asset generated or formatted:
 - Inject the exact palette, lighting, and texture keywords from `style_guide.md`.
+- Treat any non-empty `visual_withhold` field on a shot as a **hard negative constraint** for prompts and plates so generated stills and graphics depict mystery/symptom first and never spoil upcoming reveals.
 - Preserve **negative space** in the caption safe zone (center or upper-middle per `safe_zone_position`) and keep focal subjects out of Instagram's Top 14%, Bottom 20%, and Right 15% UI zones.
 - Do **not** bake body captions into generated plates—leave crisp animated captions to `video-editor`.
 - Save files strictly as `runs/<run_id>/04-visuals/<asset_id>.png` (or `<asset_id>.mp4` only if `veo_video_clip` succeeds).

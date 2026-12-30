@@ -55,6 +55,9 @@ Select the `recommended_primary_angle_id` from `content_brief.json` (unless `req
   3. `12–35s` **Payoff / Proof:** concrete steps, demo, contrast, or story twist.
   4. `Final 3–5s` **CTA:** one single clear action aligned with the angle's `intent`.
 - **For Carousels:** Target **6 to 9 slides** (Slide 1 bold hook cover, Slides 2–7 one crisp idea per slide, Final slide recap + single CTA).
+- **Narrative Mode & Master Loop Contract (Reels):** Set top-level `narrative_mode`:
+  - `"chained_open_loop"` (**default** for storytelling, mini-documentary, founder case-study, contrarian insight, and educational Reels). Open top-level `master_loop` on Beat 1 (`start_sec < 3.5s`, `loop_role: "open_master"`, `loop_id: "loop-master"`), chain middle micro-loops (`Line -> [? Question] -> Next Line`, `loop_role: "bridge_reopen"`), and resolve cleanly via `loop_role: "close_master"` (`closes_loop_id: "loop-master"`) inside the final 35% of runtime or final 3 shots. A quiet brand-handle outro card after climax uses `loop_role: "direct_offer"`.
+  - `"direct_offer"` (for `[CD-001]` 22–28s product-launch teasers and direct-response promos using `problem -> proof -> CTA` without forced mystery questions).
 
 ### Step 2: Author `style_guide.md` (always run)
 
@@ -63,6 +66,7 @@ Create a concise visual continuity bible that `visual-assets` and `video-editor`
 - **Color & Surface Tokens:** exact hex codes (background, primary accent, highlight, text) plus surface/texture language (grain, lighting mood, camera lens/framing) for Nano Banana 3 prompt consistency.
 - **Typography & Caption Rules:** font pairing, weight hierarchy, max **4 to 6 words per caption burst**, high contrast ratio.
 - **Audio & Pacing Rules:** voice tone/speed, music genre/BPM range, and SFX density (punctuation hits on transitions/text pops, never cluttered).
+- **Loop Chain Map (Stage 3 Approval Gate):** Append a `## Loop Chain Map (Stage 3 Approval Gate)` Markdown table at the bottom of `style_guide.md` (`| Shot | Time | Beat & Role | Spoken Line | Opens Question | Trigger Word | Visual Withhold |`) so human reviewers inspect the complete curiosity chain before approving Stage 4 renders.
 
 ### Step 3: Engineer beat-by-beat `storyboard.json` or `carousel_spec.json` (always run)
 
@@ -72,6 +76,7 @@ Break the concept into atomic shots (or slides) so `visual-assets` and `audio-sf
 - **Asset IDs:** Assign deterministic IDs (`shot-01`, `asset-bg-01`, `sfx-01`) so `visual-assets`, `threejs-animator`, `audio-sfx`, and `video-editor` link files cleanly without guesswork.
 - **Asset Routing & Quota Cap:** Route data cards, phone/call screens, calendars, charts, and editorial callouts (e.g., red-underline news snippets, receipts, invitations) to **`animated_ui`** (or `kinetic_typo`) so HyperFrames renders live animated HTML/SVG without burning image-gen quota or 8GB RAM. Default physical/3D metaphors to `threejs_scene`, texture/real assets to `polyhaven_texture` or `client_asset`, and static illustrations to `canvas_graphic`; cap `bespoke_ai_hero` at **max 2 shots per Reel**. Enforce minimum foreground luminance contrast and crisp rim lighting in dark or silhouette `visual_prompt` entries so subjects never crush into black on mobile.
 - **Parallel-ready prompts:** Every shot must include a self-contained `visual_prompt` (referencing style guide tokens), `on_screen_text`, `spoken_script`, `sfx_cue`, and `transition`.
+- **Open-Loop Beat Fields (`chained_open_loop` Reels):** Populate on every shot: `loop_role` (`open_master | bridge_reopen | close_master | direct_offer`), `loop_id` (`"loop-master"` on `open_master`, `"loop-02"`..`"loop-NN"` on `bridge_reopen`, `null` otherwise), `closes_loop_id` (`string | null` referencing an earlier `loop_id`; `"loop-master"` on `close_master`), `opens_question` (3–7 word curiosity question required on `open_master`/`bridge_reopen`, `null` otherwise), `trigger_word` (1–3 word verbatim substring of `spoken_script`, case-insensitive/punctuation-stripped, required on `open_master`/`bridge_reopen`), `visual_withhold` (required on `open_master`/`bridge_reopen` stating what visual payoff must NOT appear yet), and optional `visual_hook` on Beat 1 for the frame-0 scroll stopper. Include optional top-level `loop_progress_track` (`{ "enabled": false, "end_state": "sealed | open_hook", "nodes": [...] }`, 3–6 nodes referencing valid `shot_id`s, default `enabled: false`).
 
 ### Step 4: Self-check & pacing math validation (always run)
 
@@ -81,6 +86,9 @@ Before writing the final handoff:
 3. Confirm every shot has a unique `asset_id`, a non-empty `visual_prompt`, and a defined `safe_zone_position`.
 4. Confirm zero copyrighted trademark characters or direct verbatim copies from `reference_dna.json`.
 5. Confirm `bespoke_ai_hero` appears on at most **2 shots** per Reel and non-AI shots route to `threejs_scene`, `animated_ui`, `kinetic_typo`, `canvas_graphic`, `polyhaven_texture`, or `client_asset`.
+6. Run the deterministic Stage 3 linter before returning `STATUS: DONE`:
+   `python -m slices.instagram.storyboard_qa runs/<run_id>/03-direction/storyboard.json --brand-dna brands/<client>/brand_dna.json --print-approval-table`
+   (append `--require-open-loops` for `chained_open_loop` Reels) and paste the verified Markdown table under `## Loop Chain Map (Stage 3 Approval Gate)` in `style_guide.md`. Fix any reported error before handing off.
 
 ## Output format
 
@@ -106,6 +114,11 @@ Run ID: [id] | Format: [9:16 Reel / 4:5 Carousel] | Target Duration/Slides: [X]
 - Voiceover Persona & Pace: ...
 - Music Mood & Energy Curve: ...
 - Transition & SFX Style: ...
+
+## Loop Chain Map (Stage 3 Approval Gate)
+| Shot | Time | Beat & Role | Spoken Line | Opens Question | Trigger Word | Visual Withhold |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| shot-01 | 0.0-2.5s | hook / open_master | ... | ... | ... | ... |
 ```
 
 **2. `runs/<run_id>/03-direction/storyboard.json`** *(use `carousel_spec.json` with `slides[]` for carousels)*
@@ -115,6 +128,21 @@ Run ID: [id] | Format: [9:16 Reel / 4:5 Carousel] | Target Duration/Slides: [X]
   "stage": "creative-director",
   "format": "reel",
   "angle_id": "opp-1",
+  "narrative_mode": "chained_open_loop | direct_offer",
+  "master_loop": {
+    "loop_id": "loop-master",
+    "question": "<core curiosity question opened at Beat 1>",
+    "opened_in_shot": "shot-01",
+    "closed_in_shot": "shot-15",
+    "payoff_summary": "<how the final beat resolves the master loop>"
+  },
+  "loop_progress_track": {
+    "enabled": false,
+    "end_state": "sealed",
+    "nodes": [
+      { "shot_id": "shot-01", "label": "HOOK", "icon": "ring_open" }
+    ]
+  },
   "tools_used": ["..."],
   "fallbacks_triggered": [],
   "confidence": "high | medium | directional",
@@ -130,6 +158,13 @@ Run ID: [id] | Format: [9:16 Reel / 4:5 Carousel] | Target Duration/Slides: [X]
     {
       "shot_id": "shot-01",
       "beat": "hook | tension | payoff | cta",
+      "loop_role": "open_master | bridge_reopen | close_master | direct_offer",
+      "loop_id": "loop-master",
+      "closes_loop_id": null,
+      "opens_question": "<3-7 word curiosity question>",
+      "trigger_word": "<1-3 verbatim words from spoken_script>",
+      "visual_withhold": "<what visual payoff must NOT appear yet>",
+      "visual_hook": "<optional frame-0 pattern interrupt on Beat 1>",
       "start_sec": 0.0,
       "end_sec": 2.5,
       "duration_sec": 2.5,

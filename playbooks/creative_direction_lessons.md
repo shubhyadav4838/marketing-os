@@ -1,8 +1,8 @@
 ---
 domain: creative_direction
-version: 3
+version: 4
 last_updated: 2026-12-30
-active_rule_count: 3
+active_rule_count: 5
 ---
 
 # Creative Direction Playbook Lessons
@@ -25,6 +25,16 @@ Active rules enforced by the `creative-director` subagent during pre-flight. Max
   - **When:** Assigning `asset_type` for data cards, phone/call screens, calendars, editorial callouts, or dark atmospheric shots in `storyboard.json`.
   - **Rule:** Route data cards, phone/call screens, calendars, and editorial callouts to live HyperFrames HTML/SVG (`kinetic_typo` or `animated_ui`) instead of static `canvas_graphic` PNGs so internal elements animate cleanly. Enforce minimum foreground luminance contrast (crisp rim lighting / bright edge separation) so dark skylines and silhouettes stay legible on mobile screens.
   - **Evidence:** `run_20261229_181941_genesis-stories` review — static PNG editorial cards looked flat compared to live animated HTML/Three.js scenes and dark silhouette/skyline shots risked shadow crush on mobile.
+
+- **[CD-004]** `[CONFIRMED]` `[scope: global]` `[type: POSITIVE]`
+  - **When:** Structuring storytelling, mini-documentary, founder case-study, contrarian insight, or educational Reels in `storyboard.json`.
+  - **Rule:** Default to `narrative_mode: "chained_open_loop"` with a falsifiable `master_loop` contract: Beat 1 (`start_sec < 3.5s`) opens `loop-master` (`loop_role: "open_master"`), middle beats chain micro-loops (`loop_role: "bridge_reopen"`) with a 3–7 word `opens_question` and a 1–3 word verbatim `trigger_word` from `spoken_script`, and the climax beat closes `loop-master` cleanly (`loop_role: "close_master"`, `closes_loop_id: "loop-master"`) inside the final 35% of runtime or final 3 shots. Quiet outro cards use `direct_offer`. Use `narrative_mode: "direct_offer"` for `[CD-001]` short product teasers. Validate via `python -m slices.instagram.storyboard_qa --require-open-loops` and include the `## Loop Chain Map (Stage 3 Approval Gate)` table in `style_guide.md`.
+  - **Evidence:** Gate 7 (`MILLIONAIR-6`) architecture upgrade — formalizes falsifiable open-loop retention chains instead of vague prose hooks.
+
+- **[CD-005]** `[CONFIRMED]` `[scope: global]` `[type: NEGATIVE/POSITIVE]`
+  - **When:** Authoring `visual_prompt` and beat metadata for any `open_master` or `bridge_reopen` shot in `chained_open_loop` Reels.
+  - **Rule:** Never spoil the payoff visually before the next beat resolves the question. Populate a non-empty `visual_withhold` field stating exactly what subject, name, product, or outcome must stay off-frame or obscured so `visual-assets` and `threejs-animator` depict mystery or symptom first.
+  - **Evidence:** Gate 7 (`MILLIONAIR-6`) architecture upgrade — preserves visual curiosity gap across parallel Stage 4 workers.
 
 ## Deprecated / Superseded Rules
 

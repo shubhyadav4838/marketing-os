@@ -36,6 +36,41 @@ MAX_WORDS_PER_SEC: Final[float] = 2.8
 TARGET_WORDS_PER_SEC_RANGE: Final[tuple[float, float]] = (2.2, 2.7)
 MAX_CAPTION_WORDS_PER_BURST: Final[int] = 6
 MIN_IMAGE_BYTES: Final[int] = 10_240
+MAX_BESPOKE_AI_HERO_SHOTS: Final[int] = 2
+
+# Chained open-loop storytelling & visual retention thresholds
+OPEN_LOOP_QUESTION_WORD_RANGE: Final[tuple[int, int]] = (3, 7)
+OPEN_LOOP_QUESTION_MAX_HARD: Final[int] = 10
+TRIGGER_WORD_MAX_WORDS: Final[int] = 4
+CAPTION_ACCENT_MIN_CONTRAST_RATIO: Final[float] = 4.5
+LOOP_TRACK_SAFE_Y_PX: Final[tuple[int, int]] = (292, 348)
+VALID_NARRATIVE_MODES: Final[frozenset[str]] = frozenset({"chained_open_loop", "direct_offer"})
+VALID_LOOP_ROLES: Final[frozenset[str]] = frozenset(
+    {"open_master", "bridge_reopen", "close_master", "direct_offer"}
+)
+VALID_ASSET_TYPES: Final[frozenset[str]] = frozenset(
+    {
+        "client_asset",
+        "polyhaven_texture",
+        "texture_pack",
+        "canvas_graphic",
+        "product_ui",
+        "threejs_scene",
+        "kinetic_typo",
+        "animated_ui",
+        "bespoke_ai_hero",
+        "veo_video_clip",
+    }
+)
+BANNED_HOOK_OPENERS: Final[tuple[str, ...]] = (
+    "hey guys",
+    "hey everyone",
+    "welcome back",
+    "in this video",
+    "today we're going to",
+    "today we are going to",
+    "hello everyone",
+)
 
 
 def reel_safe_box(width: int = REEL_WIDTH, height: int = REEL_HEIGHT) -> dict[str, int]:
