@@ -1,0 +1,146 @@
+{
+  "client": "genesis-stories",
+  "stage": "brand-strategist",
+  "updated_at": "2026-12-29",
+  "tools_used": [
+    "read_file",
+    "mcp_agy-fast_fast_batch_search",
+    "search_web"
+  ],
+  "fallbacks_triggered": [
+    "Fallback 1 (Founder Intake + Light Web Check): stealth/pre-launch client has no live website or verified social profile; synthesized strategy from raw_intake.md and mapped 4 category competitors via search_web."
+  ],
+  "confidence": "directional",
+  "brand_summary": {
+    "name": "Genesis Stories",
+    "website": null,
+    "one_line_analogy": "Genesis Stories is a tactile 3D documentary studio in 65-second vertical Reels for startup founders and engineers, without loud bro-hype, plastic AI celebrity faces, or 40-minute bloat.",
+    "core_offer": "Free high-craft visual mini-documentaries published on Instagram Reels unpacking contrarian builders, engineering breakthroughs, and startup inflection points through physical 3D metaphors, editorial motion graphics, and calm narration (~2.0 words/sec).",
+    "unique_mechanism": "Replaces generic stock B-roll and photorealistic AI celebrity faces with procedural Three.js physical desk metaphors (wood, ceramic, metal under warm tungsten lighting), schematic motion graphics, and Square-in-9:16 editorial framing on a #0A0A0C matte canvas.",
+    "anti_positioning": [
+      "Not a loud clickbait entrepreneurship channel built on motivational quotes, wealth-flexing, or fake urgency",
+      "Not an AI-generated faceless channel using uncanny photorealistic celebrity clones or plastic avatars",
+      "Not a shallow Wikipedia summary disguised behind flashy transitions with zero technical or economic truth",
+      "Not a paid course funnel or engagement-bait account begging for likes and comments"
+    ]
+  },
+  "positioning_pillars": [
+    {
+      "id": "pillar-1",
+      "title": "Technical & Economic Truth First",
+      "proof_point": "Every episode unpacks one verifiable engineering bottleneck, physics constraint, or unit-economics trade-off behind a company inflection point instead of repeating generic founder myths."
+    },
+    {
+      "id": "pillar-2",
+      "title": "Tactile 3D Metaphors, Zero AI Celebrity Faces",
+      "proof_point": "Founders and systems are staged through warm tungsten-lit 3D desk props (wood, ceramic, metal), architectural blueprints, silhouettes, and JetBrains Mono schematics inside Square-in-9:16 framing—never uncanny AI deepfakes."
+    },
+    {
+      "id": "pillar-3",
+      "title": "Calm Documentary Rhythm",
+      "proof_point": "Paced at ~2.0 words/sec with short declarative sentences, dry wit, and subtle 35mm film grain over a #0A0A0C matte canvas with #E63946 editorial highlight pins—closing on a quiet @genesisstories card."
+    }
+  ],
+  "icp": {
+    "primary": {
+      "persona": "Startup founders, software/hardware engineers, product builders, and technically curious operators (ages 22-40) who love cinema-grade business/engineering stories and despise noisy hype edits and shallow AI slop.",
+      "pains": [
+        "Every business Reel feels like the same loud hustle-bro screaming over stock B-roll and flashy nonsense.",
+        "Most startup stories flatten real engineering breakthroughs into fake motivational quotes with zero technical truth.",
+        "Generic AI-generated founder videos feel plastic, uncanny, and immediately kill viewer trust.",
+        "Long-form tech documentaries take 40 minutes to get to the one contrarian decision that actually changed history.",
+        "Cheap kinetic text templates without visual metaphors make complex engineering tradeoffs boring to watch.",
+        "Most short-form tech clips flash half-second CEO headshots instead of actually showing how the system broke or scaled."
+      ],
+      "objections": [
+        "Can a 65-second vertical Reel explain real engineering constraints without oversimplifying the physics or economics?",
+        "Won't this just look like every other AI-narrated faceless tech channel on Instagram?",
+        "Is there real storytelling discipline here, or just flashy transitions hiding shallow Wikipedia summaries?",
+        "Without an on-camera host, can physical metaphors and typography carry real narrative weight?"
+      ],
+      "desired_outcome": "In ~65 seconds, grasp the exact technical constraint, contrarian decision, and engineering trade-off behind a startup inflection point—leaving with genuine respect for the craft and an urge to save or share with fellow builders."
+    },
+    "secondary": null
+  },
+  "competitor_whitespace": [
+    {
+      "competitor": "MagnatesMedia",
+      "their_angle": "Long-form corporate rise-and-fall thrillers framing startup and executive history as dramatic sagas",
+      "cliche_to_avoid": "2.5D cutout montages of celebrity executives, heavy bass drops, dark melodrama narration, and 20-40 minute runtimes",
+      "gap_to_own": "65-second editorial restraint—calm ~2.0 words/sec narration and tactile 3D desk metaphors focused on real engineering trade-offs over corporate melodrama"
+    },
+    {
+      "competitor": "ColdFusion",
+      "their_angle": "Macro-tech history and future-trends explainers showing how major industries and architectures evolved",
+      "cliche_to_avoid": "Long YouTube pacing, sleek sci-fi wireframe tropes, and archival stock-footage montages",
+      "gap_to_own": "Vertical Square-in-9:16 micro-documentaries built for mobile builders, zooming straight into one contrarian product or engineering turning point"
+    },
+    {
+      "competitor": "Morning Brew / The Hustle (Short-Form)",
+      "their_angle": "Daily business news and fast-paced market explainers optimized for quick social consumption",
+      "cliche_to_avoid": "Green-screen walking talking heads, 0.4-second stock CEO flashes, ransom-note neon captions, and frantic jump cuts",
+      "gap_to_own": "Timeless cinema-grade design on a #0A0A0C matte desk with cohesive typography and deliberate pauses—built to save rather than scroll past"
+    },
+    {
+      "competitor": "Fireship",
+      "their_angle": "Hyper-speed 100-second developer news and code-stack breakdowns packed with developer memes",
+      "cliche_to_avoid": "Rapid-fire meme density, breathless sarcastic speed, and IDE-only visuals aimed strictly at coders",
+      "gap_to_own": "Cross-disciplinary builder storytelling pairing technical truth with warm tactile 3D desk props and dry documentary wit accessible to founders, engineers, and product operators"
+    }
+  ],
+  "voice_and_copy": {
+    "tone_traits": [
+      "Calm & Measured — narrate at ~2.0 words/sec with deliberate micro-pauses; never shout or rush breathlessly.",
+      "Punchy & Concrete — use short declarative sentences anchored in physical facts, constraints, and numbers.",
+      "Dry Wit — let irony and understatement land quietly without forced memes or exclamation points.",
+      "Technically Respectful — explain physics, architecture, and unit economics cleanly without dumbing them down."
+    ],
+    "say_this": [
+      "In 1976, the hardware couldn't shed the heat—so they bent the chassis instead.",
+      "Every competitor polished the interface. They rewrote the memory allocator.",
+      "Three weeks of runway left. One impossible constraint.",
+      "The math didn't fail. Their assumption about latency did.",
+      "Clean on the surface. Fragile underneath.",
+      "Genesis Stories — follow @genesisstories for contrarian builder stories."
+    ],
+    "never_say": [
+      "EaagleyeMedia",
+      "innovative",
+      "revolutionary",
+      "game-changing",
+      "seamless",
+      "world-class / disruptive",
+      "hustle / crush it / 10x",
+      "Hey guys / Stop scrolling / Smash like"
+    ]
+  },
+  "visual_seeds": {
+    "source": "client_provided",
+    "palette": {
+      "background": "#0A0A0C",
+      "primary": "#141418",
+      "accent": "#E63946",
+      "text": "#F5F3EE"
+    },
+    "typography": {
+      "headline": "Space Grotesk + Instrument Serif",
+      "body": "Inter + JetBrains Mono"
+    },
+    "visual_vibe": "Editorial dark cinema (#0A0A0C matte canvas, #F5F3EE crisp typography, #E63946 marker strokes and highlight pins), warm tungsten 3D desk lighting over tactile wood/ceramic/metal surfaces, subtle 35mm film grain, and Square-in-9:16 framing."
+  },
+  "compliance_guardrails": [
+    "NEVER use, display, credit, or echo 'EaagleyeMedia' anywhere in scripts, captions, metadata, or outro cards; brand exclusively as Genesis Stories (@genesisstories).",
+    "Zero photorealistic AI celebrity faces or likeness generation; represent real founders and engineers strictly via physical 3D metaphors, architectural blueprints, silhouettes, and kinetic typography.",
+    "Enforce calm documentary narration (~2.0 words/sec), punchy short sentences, and dry wit; prohibit screaming hooks, loud bro-hype delivery, or engagement-bait CTAs.",
+    "Never fabricate historical quotes, financial figures, revenue milestones, or unverified metrics; anchor every episode claim to verifiable facts.",
+    "Avoid any implied corporate affiliation, endorsement, or sponsorship with profiled companies or founders."
+  ],
+  "open_assumptions": [
+    "Social handle @genesisstories is listed as a placeholder in raw_intake.md and must be verified/claimed on Instagram before launch.",
+    "Typography pairing (Space Grotesk + Instrument Serif for display contrast; Inter + JetBrains Mono for body, dates, and schematics) is directional from intake suggestions awaiting final founder lock.",
+    "Elevated surface hex #141418 is paired as palette.primary alongside client-provided #0A0A0C background, #F5F3EE foreground text, and #E63946 accent; confirm if secondary cards should use #141418 or pure #0A0A0C.",
+    "Competitor whitespace is derived via web search of adjacent documentary/explainer channels (MagnatesMedia, ColdFusion, Morning Brew/The Hustle, Fireship) because Genesis Stories is pre-launch with zero baseline Reels or retention metrics.",
+    "No brand logo files, sonic branding, or custom visual assets exist in brands/genesis-stories/assets/ yet; initial episodes rely procedurally on Three.js metaphors, CC0 Poly Haven 1K textures, and typographic outro cards.",
+    "65-second target runtime and ~2.0 words/sec narration pacing are untested on Genesis Stories' live audience and require calibration after early episodes publish."
+  ]
+}
