@@ -166,7 +166,7 @@ def _check_gitignore(failures: list[str]) -> None:
     for target, has_rule in ((".env", env_rule), ("runs/", runs_rule), (".venv_watch/", venv_watch_rule)):
         git_ignored: bool | None = None
         if git_bin and git_dir_exists:
-            probe_target = target.rstrip("/")
+            probe_target = target
             proc = subprocess.run(
                 [git_bin, "check-ignore", "-q", probe_target],
                 cwd=REPO_ROOT,

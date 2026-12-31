@@ -11,12 +11,15 @@ from typing import Any
 from slices.instagram.config import (
     BANNED_HOOK_OPENERS,
     CAPTION_ACCENT_MIN_CONTRAST_RATIO,
+    LAUNCH_TEASER_FINAL_HOLD_MIN_SEC,
     MAX_BESPOKE_AI_HERO_SHOTS,
     MAX_WORDS_PER_SEC,
     OPEN_LOOP_QUESTION_MAX_HARD,
     OPEN_LOOP_QUESTION_WORD_RANGE,
     TRIGGER_WORD_MAX_WORDS,
     VALID_ASSET_TYPES,
+    VALID_AUDIO_CUE_ROLES,
+    VALID_AUDIO_MODES,
     VALID_LOOP_ROLES,
     VALID_NARRATIVE_MODES,
 )
@@ -447,11 +450,104 @@ def _check_brand_contrast(
     return rounded_ratio, passed, suggested
 
 
+def _validate_audio_cues(storyboard: dict[str, Any], errors: list[dict[str, Any]]) -> None:
+    audio_mode = storyboard.get("audio_mode")
+    if audio_mode is not None and (not isinstance(audio_mode, str) or audio_mode not in VALID_AUDIO_MODES):
+        _add_error(
+            errors,
+            "INVALID_AUDIO_MODE",
+            f"Invalid audio_mode '{audio_mode}'; expected one of {sorted(VALID_AUDIO_MODES)}",
+        )
+
+    raw_cues = storyboard.get("audio_cues")
+    if raw_cues is None:
+        return
+    if not isinstance(raw_cues, list):
+        _add_error(errors, "INVALID_AUDIO_CUE", "audio_cues must be a list of cue objects")
+        return
+
+    seen_ids: set[str] = set()
+    for idx, cue in enumerate(raw_cues):
+        if not isinstance(cue, dict):
+            _add_error(errors, "INVALID_AUDIO_CUE", f"audio_cues[{idx}] must be an object")
+            continue
+        cue_id = cue.get("cue_id")
+        if not _is_non_empty_str(cue_id):
+            _add_error(errors, "INVALID_AUDIO_CUE", f"audio_cues[{idx}] missing non-empty cue_id")
+            continue
+        if cue_id in seen_ids:
+            _add_error(errors, "INVALID_AUDIO_CUE", f"Duplicate audio_cues cue_id '{cue_id}'")
+        seen_ids.add(cue_id)
+
+        role = cue.get("role")
+        if role not in VALID_AUDIO_CUE_ROLES:
+            _add_error(
+                errors,
+                "INVALID_AUDIO_CUE",
+                f"audio_cues '{cue_id}' has invalid role '{role}'; expected one of {sorted(VALID_AUDIO_CUE_ROLES)}",
+            )
+        start_sec = cue.get("start_sec")
+        if not _is_num(start_sec) or float(start_sec) < 0.0:
+            _add_error(errors, "INVALID_AUDIO_CUE", f"audio_cues '{cue_id}' start_sec must be >= 0")
+        duration_sec = cue.get("duration_sec")
+        if not _is_num(duration_sec) or float(duration_sec) <= 0.0:
+            _add_error(errors, "INVALID_AUDIO_CUE", f"audio_cues '{cue_id}' duration_sec must be > 0")
+        stem_dur = cue.get("stem_duration_sec")
+        if stem_dur is not None and (not _is_num(stem_dur) or not (0.5 <= float(stem_dur) <= 30.0)):
+            _add_error(
+                errors,
+                "INVALID_AUDIO_CUE",
+                f"audio_cues '{cue_id}' stem_duration_sec must be between 0.5 and 30.0",
+            )
+        influence = cue.get("prompt_influence")
+        if influence is not None and (not _is_num(influence) or not (0.0 <= float(influence) <= 1.0)):
+            _add_error(
+                errors,
+                "INVALID_AUDIO_CUE",
+                f"audio_cues '{cue_id}' prompt_influence must be between 0.0 and 1.0",
+            )
+
+
+def _validate_teaser_final_hold(
+    storyboard: dict[str, Any],
+    shots: list[dict[str, Any]],
+    errors: list[dict[str, Any]],
+    warnings: list[str],
+    *,
+    require_teaser_hold: bool,
+) -> None:
+    cta_shots = [s for s in shots if s.get("beat") == "cta"]
+    target_shot = cta_shots[-1] if cta_shots else shots[-1]
+    dur = target_shot.get("duration_sec")
+    if not _is_num(dur):
+        return
+    dur_f = float(dur)
+    if dur_f >= LAUNCH_TEASER_FINAL_HOLD_MIN_SEC:
+        return
+    shot_id = target_shot.get("shot_id")
+    if storyboard.get("audio_mode") == "score_only_kinetic" or require_teaser_hold:
+        _add_error(
+            errors,
+            "FINAL_LOCKUP_HOLD_TOO_SHORT",
+            (
+                f"Final lockup shot '{shot_id}' holds only {dur_f:.2f}s "
+                f"(< {LAUNCH_TEASER_FINAL_HOLD_MIN_SEC:.1f}s minimum for launch teasers)"
+            ),
+            shot_id,
+        )
+    elif storyboard.get("narrative_mode") == "direct_offer" and target_shot.get("beat") == "cta":
+        warnings.append(
+            f"Final CTA shot '{shot_id}' holds {dur_f:.2f}s "
+            f"(recommended >= {LAUNCH_TEASER_FINAL_HOLD_MIN_SEC:.1f}s for readability)"
+        )
+
+
 def validate_storyboard(
     storyboard_path: Path,
     *,
     brand_dna_path: Path | None = None,
     require_open_loops: bool = False,
+    require_teaser_hold: bool = False,
 ) -> dict[str, Any]:
     """Validate a Stage 3 storyboard.json and return a structured QA report."""
     errors: list[dict[str, Any]] = []
@@ -631,6 +727,15 @@ def validate_storyboard(
         report["mode_evaluated"] = "chained_open_loop"
         _validate_open_loops(storyboard, shots, total_duration, errors, warnings)
 
+    _validate_audio_cues(storyboard, errors)
+    _validate_teaser_final_hold(
+        storyboard,
+        shots,
+        errors,
+        warnings,
+        require_teaser_hold=require_teaser_hold,
+    )
+
     if brand_dna_path is not None:
         ratio, wcag_ok, suggested = _check_brand_contrast(brand_dna_path, errors)
         report["accent_contrast_ratio"] = ratio
@@ -651,6 +756,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="Fail legacy or direct_offer storyboards lacking chained open loops",
     )
     parser.add_argument(
+        "--require-teaser-hold",
+        action="store_true",
+        help="Require final lockup/CTA shot duration >= 3.5s for launch teaser readability",
+    )
+    parser.add_argument(
         "--print-approval-table",
         action="store_true",
         help="Print the Stage 3 Markdown Loop Chain Map table",
@@ -664,6 +774,7 @@ def main(argv: list[str] | None = None) -> int:
         args.storyboard_path,
         brand_dna_path=args.brand_dna,
         require_open_loops=args.require_open_loops,
+        require_teaser_hold=args.require_teaser_hold,
     )
     print(json.dumps(report, indent=2, ensure_ascii=True))
     if args.print_approval_table and args.storyboard_path.is_file():

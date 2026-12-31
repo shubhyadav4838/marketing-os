@@ -1,8 +1,8 @@
 ---
 domain: video_editor
-version: 4
-last_updated: 2026-12-30
-active_rule_count: 6
+version: 5
+last_updated: 2026-12-31
+active_rule_count: 7
 ---
 
 # Video Editor Playbook Lessons
@@ -40,6 +40,11 @@ Active rules enforced by the `video-editor` subagent during pre-flight. Max 25 a
   - **When:** `storyboard.json` explicitly sets `loop_progress_track.enabled: true` (opt-in; default `false`).
   - **Rule:** Mount `compositions/loop-track.html` as pure inline SVG (`< 4 KB`, 0 WebGL, no `filter: drop-shadow()` or `<feGaussianBlur>`, `window.__timelines["loop-track"] = tl`) with `pathLength="100"`, CSS `stroke-dasharray: 100 120; stroke-dashoffset: 110`, and GSAP `{ strokeDashoffset: 0, autoRound: false }`. Transition the left ring from closed to broken accent open ring (`stroke-dasharray: 76 24`) on `open_master`, progress across 3–6 nodes, and resolve the right end-cap per `end_state` (`"sealed"` or `"open_hook"`). Place collision-free inside safe zones: `x: 170..910px, y: 310..348px` below a compact `chapter-bar` (`y: 274..304px`), or standalone at `x: 170..910px, y: 292..334px`, with `data-layout-ignore="true"`.
   - **Evidence:** Gate 7 (`MILLIONAIR-6`) architecture upgrade — adds a zero-RAM-bloat visual retention progress cue without crowding Instagram UI safe margins.
+
+- **[VE-007]** `[CONFIRMED]` `[scope: global]` `[type: POSITIVE]`
+  - **When:** Assembling beat-synced or `score_only_kinetic` Reels (and narrated Reels with `04-audio/beat_map.json`).
+  - **Rule:** Consume `04-audio/beat_map.json` alongside `04-audio/timestamps.json` to lock visual cuts, polarity flashes, risers, and wordmark fill-snaps directly to exact audio hit `markers[].time_sec` instead of hardcoded storyboard estimates.
+  - **Evidence:** `MILLIONAIR-11` audit of `run_20261231_073943_skyline-infotech` — beat markers were stuffed into `timestamps.json` instead of a dedicated `beat_map.json` contract.
 
 ## Deprecated / Superseded Rules
 

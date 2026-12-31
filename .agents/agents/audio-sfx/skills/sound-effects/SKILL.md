@@ -122,3 +122,10 @@ Common errors:
 ## References
 
 - [Installation Guide](references/installation.md)
+
+## Marketing-OS Production Routing & Guardrails
+
+- Route SFX and looping beds through `python -m core.audio_providers render` rather than calling uncached `generate_sfx()` directly.
+- Stems are cached content-addressed under `.cache/audio/elevenlabs_sfx/<sha256>.mp3` (`.meta.json` sidecar). Identical one-shot prompts placed at multiple `start_sec` values generate once and reuse cache on all subsequent placements and runs.
+- Free-tier lock: default `model_id="eleven_text_to_sound_v3"` and `output_format="mp3_44100_128"` (`mp3_44100_192`, `pcm_*`, and `wav_*` are rejected unless `ELEVENLABS_ALLOW_PAID_FORMATS=true`).
+- Credit budget math: `40 credits/sec` for explicit `duration_seconds` (`200 credits` auto); default soft run ceiling is `1500` credits (`ELEVENLABS_SFX_RUN_CREDIT_LIMIT` / `--credit-budget`). Exceeding the cap or hitting `401`/`402`/`422`/`429`/timeout falls back cleanly to `procedural_fallback`.

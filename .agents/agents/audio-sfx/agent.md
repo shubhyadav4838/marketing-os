@@ -16,18 +16,19 @@ Produce the complete sonic layer for an Instagram Reel—clean voiceover narrati
 ## What this agent produces
 
 Mixed audio deliverables and timing data saved inside `runs/<run_id>/04-audio/`:
-1. `voiceover/vo_full.wav` — cleaned, trimmed voiceover track.
+1. `voiceover/vo_full.wav` — cleaned, trimmed voiceover track (narrated Reels only; omitted in `score_only_kinetic` mode).
 2. `timestamps.json` — exact word-level and shot-level start/end timestamps consumed by `video-editor` for captions and beat-synced cuts.
-3. `sfx/` and `music/` — individual SFX hits and background bed stems (so human feedback can swap one sound without re-generating voiceover).
-4. `master_mix.wav` — final `48 kHz` stereo mix normalized to `-14 LUFS` with music ducked under speech.
-5. `audio_manifest.json` — measured loudness, exact duration, tools/fallbacks used, and file inventory.
+3. `beat_map.json` — exact audio hit/riser/impact/drop markers consumed by `video-editor` for frame-accurate visual cuts, flashes, and wordmark snaps.
+4. `sfx/` and `music/` — individual SFX hits and background bed stems (or cached stems in `.cache/audio/<provider>/`).
+5. `master_mix.wav` — final `48 kHz` stereo mix normalized to `-14 LUFS` (ducked under speech when narrated; full dynamic punch in `score_only_kinetic` mode), plus optional `sfx_only.wav` when `--export-sfx-only` is requested.
+6. `audio_manifest.json` — measured loudness, exact duration, `providers_used`, `cache_hits`, `cache_misses`, `estimated_credits`, `actual_credits`, `credit_budget_ceiling`, `fallbacks_triggered`, and file inventory.
 
 Plus a 4-line handoff receipt returned to the Producer.
 
 ## File boundaries (strict)
 
-- **Read only:** `brands/<client>/brand_dna.json`, `brands/<client>/assets/music/`, `core/assets/music/`, `runs/<run_id>/request.json`, `runs/<run_id>/03-direction/style_guide.md`, `runs/<run_id>/03-direction/storyboard.json`, `playbooks/audio_sfx_lessons.md`
-- **Write only:** `runs/<run_id>/04-audio/`
+- **Read only:** `brands/<client>/brand_dna.json`, `brands/<client>/assets/audio/`, `brands/<client>/assets/music/`, `core/assets/music/`, `core/assets/sfx/`, `.cache/audio/`, `runs/<run_id>/request.json`, `runs/<run_id>/03-direction/style_guide.md`, `runs/<run_id>/03-direction/storyboard.json`, `playbooks/audio_sfx_lessons.md`
+- **Write only:** `runs/<run_id>/04-audio/` (and cache writes performed by `core.audio_providers` inside `.cache/audio/<provider>/`)
 - **Never touch:** `brands/`, `playbooks/`, `02-research/`, `03-direction/`, `04-visuals/`, `04-threejs/`, `05-output/`, or any repository source code.
 
 ## Tool fallback ladder
@@ -41,13 +42,13 @@ Use available tools and local skills per audio layer in this exact order:
 - **Word-Level Timestamps:**
   1. **Primary:** Native alignment returned by TTS provider or Groq/ElevenLabs Whisper (`speech-to-text`) word timestamps.
   2. **Fallback 1:** Local Whisper / proportional word-duration alignment derived from measured `ffprobe` voiceover duration (marked `confidence: "directional"`).
-- **SFX:**
-  1. **Primary:** ElevenLabs (`skills/sound-effects` via `.venv\Scripts\python.exe -m core.elevenlabs_audio sfx`).
-  2. **Fallback 1:** Local royalty-free SFX library (if present) or procedural Python/FFmpeg risers, hits, and tactile ticks.
-- **Background Music (`bg_music.wav`):**
-  1. **Tier 1 (Local Curated Music Library):** Match a royalty-free track from `brands/<client>/assets/music/` first, then `core/assets/music/catalog.json` (preferring `115–124 BPM` driving documentary pulse beds for founder/tech Reels); loop/trim cleanly with FFmpeg crossfades and act-based volume automation.
-  2. **Tier 2 (Procedural Documentary Pulse — `core.procedural_music`):** Run `.venv\Scripts\python.exe -m core.procedural_music --duration <sec> --bpm 120 --out runs/<run_id>/04-audio/music/bg_music.wav` to synthesize a subtle `118–122 BPM` muted kick/sub-bass pulse + tight arpeggiated tension motif + act-based intensity ramp (NO slow sleepy ambient drones), cleanly sidechain-ducked under voiceover.
-  3. **Tier 3 (Disabled on Free Tier — ElevenLabs Music):** ElevenLabs Music (`402 paid_plan_required`) is disabled by default unless `ELEVENLABS_MUSIC_PAID=true` is explicitly set in `.env`, so runs never waste API calls hitting `402`.
+- **SFX & Background Beds (Pluggable Engine — `core.audio_providers`):**
+  Route all non-voiceover `audio_cues[]` (and legacy `music_direction` + `shots[].sfx_cue`) through `.venv\Scripts\python.exe -m core.audio_providers render --storyboard runs/<run_id>/03-direction/storyboard.json --out-dir runs/<run_id>/04-audio --client <client> [--vo runs/<run_id>/04-audio/voiceover/vo_full.wav] [--export-sfx-only]`:
+  1. **Tier 1 (`local_catalog`):** Matches `brands/<client>/assets/audio/` (then legacy `assets/music/`), then `core/assets/music/catalog.json` (`bed`/`ambience`) and `core/assets/sfx/catalog.json` (`riser`/`impact`/`hit`/`transition`). Zero credits.
+  2. **Tier 2 (`elevenlabs_sfx` — SFX v3):** Calls `POST /v1/sound-generation` (`eleven_text_to_sound_v3`, free-tier locked `mp3_44100_128`), deduplicated in `.cache/audio/elevenlabs_sfx/<sha256>.mp3` with per-run credit ceiling (`1500` default).
+  3. **Tier 3 (Reserved Plugin Slot):** Future providers (e.g., Freesound CC0, `yt-dlp`) plug into `ProviderRegistry` with zero schema/cache changes when configured.
+  4. **Tier 4 (`procedural_fallback`):** Offline `core.procedural_music` + pure-NumPy 48 kHz SFX synthesis on `401`/`402`/`422`/`429`/timeout/`budget_exceeded`.
+  *(ElevenLabs Music `402 paid_plan_required` stays disabled unless `ELEVENLABS_MUSIC_PAID=true` is explicitly set in `.env`.)*
 - **Voiceover-Only Emergency Fallback:** If no music/SFX source is available, deliver a crisp normalized voiceover master (`master_mix.wav`), set `STATUS: DONE_WITH_FALLBACK`, and log the missing layers.
 
 **Degrade gracefully.** Never output clipped audio, skip `timestamps.json`, or fabricate loudness readings.
@@ -61,31 +62,33 @@ Use available tools and local skills per audio layer in this exact order:
 
 ## Workflow
 
-### Step 1: Synthesize voiceover & trim dead air (always run for Reels)
+### Step 1: Synthesize voiceover & trim dead air (narrated Reels only)
 
-1. Concatenate `shots[].spoken_script` (inserting clean punctuation pauses between beats) and synthesize `runs/<run_id>/04-audio/voiceover/vo_full.wav` at `48 kHz`.
+If `storyboard.json` sets `audio_mode: "score_only_kinetic"` (or has zero spoken script), **skip Steps 1 and 2** and proceed directly to Step 3 (`core.audio_providers render` without `--vo`).
+
+1. Concatenate `shots[].spoken_script` (inserting clean punctuation pauses between beats) and synthesize raw MP3 (`runs/<run_id>/04-audio/voiceover/vo_raw.mp3`), then decode/trim via FFmpeg to `48 kHz` stereo `runs/<run_id>/04-audio/voiceover/vo_full.wav` (never write raw MP3 bytes to a `.wav` extension).
 2. Strip leading/trailing silence `> 0.15s` via FFmpeg so the Reel hits immediately on frame 1 (critical for 0–3s retention).
 3. Check measured duration via `ffprobe`: if voiceover duration deviates by `> 2.5 seconds` from `storyboard.json`'s `target_duration_sec`, apply subtle FFmpeg `atempo` adjustment (capped strictly between `0.95x` and `1.08x` so pitch/naturalness never distorts) or log a pacing warning for `video-editor`.
 4. Preserve clean `0.15s–0.30s` natural breath micro-pauses on `open_master`/`bridge_reopen` loop turns (while still keeping leading silence at `0.0s` `<= 0.15s`) so curiosity gaps land cleanly.
 
-### Step 2: Generate word-level `timestamps.json` (always run for Reels)
+### Step 2: Generate word-level `timestamps.json` (narrated Reels only)
 
-Run forced alignment / Whisper transcription on the trimmed `vo_full.wav` to produce exact `start_sec` and `end_sec` for every spoken word, plus mapped `shot_timings[]` aligned to each `shot_id` in `storyboard.json`. Guarantee accurate `shot_id` tagging on every word entry in `words[]` so `video-editor` can match `trigger_word` spans deterministically by position within each shot.
+Run forced alignment / Whisper transcription on the trimmed `vo_full.wav` (`--input` flag on `core.elevenlabs_audio transcribe`) to produce exact `start_sec` and `end_sec` for every spoken word, plus mapped `shot_timings[]` aligned to each `shot_id` in `storyboard.json`. Guarantee accurate `shot_id` tagging on every word entry in `words[]` so `video-editor` can match `trigger_word` spans deterministically by position within each shot.
 
-### Step 3: Generate SFX & background music stems (when specified)
+### Step 3: Resolve cues, mix, duck & validate via `core.audio_providers` (all Reels)
 
-1. Inspect `shots[].sfx_cue` (ignore `"none"`). Cap distinct SFX cues at **1 per transition/key emphasis** (typically **3 to 6 hits total** per 30s Reel) so the mix stays punchy, never cluttered. Save each stem under `runs/<run_id>/04-audio/sfx/<shot_id>_sfx.wav`.
-2. Resolve `runs/<run_id>/04-audio/music/bg_music.wav` via the music fallback ladder: check `brands/<client>/assets/music/` and `core/assets/music/catalog.json` (Tier 1) first using FFmpeg crossfade loops + act-based gain automation; otherwise run `.venv\Scripts\python.exe -m core.procedural_music --duration <sec> --bpm 120 --out runs/<run_id>/04-audio/music/bg_music.wav` (Tier 2, targeting `118–122 BPM` driving documentary pulse rather than slow ambient drones). Never call ElevenLabs Music unless `ELEVENLABS_MUSIC_PAID=true` is set in `.env`. Trim cleanly to exact master duration with a short `<= 0.35s` end fade so trailing edge silence stays `< 1.5s`.
+Run the pluggable engine to resolve all `audio_cues[]` (or legacy `music_direction` + `shots[].sfx_cue`), decode every stem to `48 kHz` stereo PCM16 WAV (with onset-trim on `hit`/`impact`/`transition`), mix via BOM-free UTF-8 `-/filter_complex` script (`normalize=0`, vocal-pocket EQ + `sidechaincompress` when `--vo` is supplied), normalize via two-pass `loudnorm` to `-14.0 LUFS` / `<= -1.0 dBTP`, and emit `master_mix.wav`, `beat_map.json`, `timestamps.json` (preserving word-level timestamps if Step 2 wrote them), and `audio_manifest.json`:
 
-### Step 4: Mix, duck, normalize & validate with FFmpeg/FFprobe (always run for Reels)
+```powershell
+.venv\Scripts\python.exe -m core.audio_providers render `
+  --storyboard runs/<run_id>/03-direction/storyboard.json `
+  --out-dir runs/<run_id>/04-audio `
+  --client <client> `
+  [--vo runs/<run_id>/04-audio/voiceover/vo_full.wav] `
+  [--export-sfx-only]
+```
 
-1. Place each SFX stem at its exact timestamp from `timestamps.json` (anchored to shot entry or keyword hit) at `-6 dB` to `-10 dB` relative to voiceover.
-2. Mix `bg_music.wav` underneath `vo_full.wav` using FFmpeg sidechain compression / ducking (`duck_under_voice_db`, default `-16 dB` below voiceover).
-3. Normalize final stereo `runs/<run_id>/04-audio/master_mix.wav` (`48 kHz`, PCM 16-bit WAV) using FFmpeg two-pass `loudnorm` targeting **`-14.0 LUFS`**, true peak **`<= -1.0 dBTP`**.
-4. Verify via `ffprobe` + `silencedetect`:
-   - Sample rate is `48000 Hz`, non-empty stereo track.
-   - Zero dead silence `> 1.5s` at start or end.
-   - Measured loudness is within `-14 LUFS ± 2.5 LU` (record actual measured value in `audio_manifest.json`).
+Verify reported `measured_specs` (`48000 Hz`, `2` channels, `-14.0 ± 2.5 LUFS`, `<= -1.0 dBTP`, leading/trailing silence `<= 1.5s`), `providers_used`, `cache_hits`, `estimated_credits`, `actual_credits`, and `fallbacks_triggered`.
 
 ## Output format
 

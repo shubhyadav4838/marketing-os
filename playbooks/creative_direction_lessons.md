@@ -1,8 +1,8 @@
 ---
 domain: creative_direction
-version: 4
-last_updated: 2026-12-30
-active_rule_count: 5
+version: 5
+last_updated: 2026-12-31
+active_rule_count: 6
 ---
 
 # Creative Direction Playbook Lessons
@@ -35,6 +35,11 @@ Active rules enforced by the `creative-director` subagent during pre-flight. Max
   - **When:** Authoring `visual_prompt` and beat metadata for any `open_master` or `bridge_reopen` shot in `chained_open_loop` Reels.
   - **Rule:** Never spoil the payoff visually before the next beat resolves the question. Populate a non-empty `visual_withhold` field stating exactly what subject, name, product, or outcome must stay off-frame or obscured so `visual-assets` and `threejs-animator` depict mystery or symptom first.
   - **Evidence:** Gate 7 (`MILLIONAIR-6`) architecture upgrade — preserves visual curiosity gap across parallel Stage 4 workers.
+
+- **[CD-006]** `[CONFIRMED]` `[scope: global]` `[type: POSITIVE]`
+  - **When:** Directing `score_only_kinetic` or `direct_offer` launch teaser Reels ending on a brand/URL lockup card.
+  - **Rule:** Hold the final company-details / URL / wordmark lockup CTA shot for at least **`3.5–4.5s`** so mobile viewers can read the brand name and URL cleanly without pausing. Enforced by `slices.instagram.storyboard_qa` (`FINAL_LOCKUP_HOLD_TOO_SHORT`).
+  - **Evidence:** `MILLIONAIR-11` audit of Skyline Infotech V1 (`1.8s`) and V2 draft (`2.5s`) — rushed outro lockups cut off before viewers could read the URL.
 
 ## Deprecated / Superseded Rules
 

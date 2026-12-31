@@ -350,6 +350,62 @@ class TestStoryboardQA(unittest.TestCase):
             self.assertIn("| Shot | Time | Beat & Role | Spoken Line | Opens Question | Trigger Word | Visual Withhold |", out)
             self.assertIn("no hangar \\| no face", out)
 
+    def test_audio_cues_validation_and_teaser_lockup_hold_addon_a(self) -> None:
+        # Valid score_only_kinetic teaser with audio_cues and 4.0s final lockup passes.
+        teaser = _make_direct_offer_storyboard()
+        teaser["audio_mode"] = "score_only_kinetic"
+        teaser["target_duration_sec"] = 10.0
+        teaser["shots"][2]["end_sec"] = 10.0
+        teaser["shots"][2]["duration_sec"] = 4.0
+        teaser["audio_cues"] = [
+            {
+                "cue_id": "bed-01",
+                "role": "bed",
+                "start_sec": 0.0,
+                "duration_sec": 10.0,
+                "stem_duration_sec": 10.0,
+                "loop": True,
+                "prompt_influence": 0.45,
+            }
+        ]
+        with tempfile.TemporaryDirectory() as td:
+            sb = self._write_json(Path(td), "teaser_ok.json", teaser)
+            report = validate_storyboard(sb)
+            self.assertTrue(report["passed"], report["errors"])
+
+        # Short final lockup (< 3.5s) fails in score_only_kinetic mode.
+        short_teaser = copy.deepcopy(teaser)
+        short_teaser["target_duration_sec"] = 8.0
+        short_teaser["shots"][2]["end_sec"] = 8.0
+        short_teaser["shots"][2]["duration_sec"] = 2.0
+        with tempfile.TemporaryDirectory() as td:
+            sb = self._write_json(Path(td), "teaser_short.json", short_teaser)
+            report = validate_storyboard(sb)
+            self.assertFalse(report["passed"])
+            self.assertIn("FINAL_LOCKUP_HOLD_TOO_SHORT", self._error_codes(report))
+
+        # Invalid audio_cues rejected.
+        bad_cues = copy.deepcopy(teaser)
+        bad_cues["audio_cues"] = [
+            {"cue_id": "bad-1", "role": "laser", "start_sec": -1.0, "duration_sec": 0.0, "prompt_influence": 2.0}
+        ]
+        with tempfile.TemporaryDirectory() as td:
+            sb = self._write_json(Path(td), "bad_cues.json", bad_cues)
+            report = validate_storyboard(sb)
+            self.assertFalse(report["passed"])
+            self.assertIn("INVALID_AUDIO_CUE", self._error_codes(report))
+
+        # direct_offer with 3.0s CTA still passes by default (warning only), fails under require_teaser_hold.
+        direct = _make_direct_offer_storyboard()
+        with tempfile.TemporaryDirectory() as td:
+            sb = self._write_json(Path(td), "direct_hold.json", direct)
+            ok = validate_storyboard(sb)
+            self.assertTrue(ok["passed"], ok["errors"])
+            self.assertTrue(any("3.5s" in w for w in ok["warnings"]))
+            strict = validate_storyboard(sb, require_teaser_hold=True)
+            self.assertFalse(strict["passed"])
+            self.assertIn("FINAL_LOCKUP_HOLD_TOO_SHORT", self._error_codes(strict))
+
 
 if __name__ == "__main__":
     unittest.main()

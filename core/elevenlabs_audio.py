@@ -1,15 +1,19 @@
 """ElevenLabs audio wrapper and CLI for the Marketing OS audio-sfx agent.
 
-Loads .env into the process environment before importing the ElevenLabs SDK so
-ELEVENLABS_API_KEY is available automatically without ever embedding secrets in code.
+Loads .env into the process environment so ELEVENLABS_API_KEY is available
+automatically without ever embedding secrets in code. SDK imports are lazy
+so offline helpers, tests, and fallbacks work even without the SDK installed.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import sys
+import time
+import warnings
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -19,10 +23,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-# Load .env before importing ElevenLabs so ELEVENLABS_API_KEY is in os.environ.
 load_dotenv(REPO_ROOT / ".env")
-
-from elevenlabs import ElevenLabs, VoiceSettings
 
 DEFAULT_VOICE_ID = "JBFqnCBsd6RMkjVDRZzb"  # George (pre-made, works on free plans)
 DEFAULT_TTS_MODEL = "eleven_v4"
@@ -30,29 +31,159 @@ DEFAULT_SFX_MODEL = "eleven_text_to_sound_v3"
 DEFAULT_MUSIC_MODEL = "music_v2_5"
 DEFAULT_STT_MODEL = "scribe_v3"
 
+FREE_TIER_DISALLOWED_FORMAT_PREFIXES: tuple[str, ...] = ("pcm_", "wav_")
+FREE_TIER_DISALLOWED_FORMATS: frozenset[str] = frozenset({"mp3_44100_192"})
 
-def get_client() -> ElevenLabs:
+
+class ElevenLabsAPIError(RuntimeError):
+    """Typed error raised on ElevenLabs API, transport, or free-tier guardrail failures."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        status_code: int | None = None,
+        reason_code: str = "api_error",
+        retryable: bool = False,
+    ) -> None:
+        super().__init__(message)
+        self.status_code = status_code
+        self.reason_code = reason_code
+        self.retryable = retryable
+
+
+def estimate_sfx_credits(duration_seconds: float | None) -> int:
+    """Estimate ElevenLabs SFX credits deterministically (40 credits/sec; 200 auto)."""
+    if duration_seconds is None:
+        return 200
+    return max(1, math.ceil(float(duration_seconds) * 40.0))
+
+
+def _validate_output_format(output_format: str, *, allow_paid_formats: bool = False) -> None:
+    fmt = (output_format or "").strip().lower()
+    if not fmt:
+        raise ValueError("output_format cannot be empty")
+    env_allow = os.environ.get("ELEVENLABS_ALLOW_PAID_FORMATS", "").strip().lower() == "true"
+    if allow_paid_formats or env_allow:
+        return
+    if fmt in FREE_TIER_DISALLOWED_FORMATS or fmt.startswith(FREE_TIER_DISALLOWED_FORMAT_PREFIXES):
+        raise ValueError(
+            f"output_format '{output_format}' requires a paid ElevenLabs tier. "
+            "Use 'mp3_44100_128' on free tier or set ELEVENLABS_ALLOW_PAID_FORMATS=true."
+        )
+
+
+def _extract_credit_cost(headers: Any) -> int | None:
+    if headers is None:
+        return None
+    items: Iterable[tuple[Any, Any]]
+    if hasattr(headers, "items"):
+        items = headers.items()
+    else:
+        return None
+    lowered = {str(k).lower(): v for k, v in items}
+    for key in ("character-cost", "x-character-count"):
+        raw = lowered.get(key)
+        if raw is None:
+            continue
+        try:
+            value = int(float(str(raw).strip()))
+            if value >= 0:
+                return value
+        except (TypeError, ValueError):
+            continue
+    return None
+
+
+def _classify_api_error(exc: Exception) -> ElevenLabsAPIError:
+    if isinstance(exc, ElevenLabsAPIError):
+        return exc
+
+    status_code = getattr(exc, "status_code", None)
+    if isinstance(status_code, int):
+        mapping: dict[int, tuple[str, bool]] = {
+            401: ("auth_error", False),
+            402: ("paid_plan_required", False),
+            422: ("invalid_params", False),
+            429: ("rate_limited", False),
+        }
+        if status_code in mapping:
+            reason, retryable = mapping[status_code]
+        elif 500 <= status_code < 600:
+            reason, retryable = ("server_error", True)
+        else:
+            reason, retryable = (f"http_{status_code}", False)
+        return ElevenLabsAPIError(
+            f"ElevenLabs API error ({status_code}/{reason}): {exc}",
+            status_code=status_code,
+            reason_code=reason,
+            retryable=retryable,
+        )
+
+    if isinstance(exc, TimeoutError):
+        return ElevenLabsAPIError(
+            f"ElevenLabs request timed out: {exc}",
+            reason_code="timeout",
+            retryable=True,
+        )
+
+    try:
+        import httpx
+
+        if isinstance(exc, httpx.TimeoutException):
+            return ElevenLabsAPIError(
+                f"ElevenLabs request timed out: {exc}",
+                reason_code="timeout",
+                retryable=True,
+            )
+        if isinstance(exc, httpx.RequestError):
+            return ElevenLabsAPIError(
+                f"ElevenLabs network error: {exc}",
+                reason_code="network_error",
+                retryable=True,
+            )
+    except ImportError:
+        pass
+
+    return ElevenLabsAPIError(
+        f"ElevenLabs unexpected error: {exc}",
+        reason_code="api_error",
+        retryable=False,
+    )
+
+
+def get_client() -> Any:
     """Create an ElevenLabs SDK client using ELEVENLABS_API_KEY from the environment."""
     if not os.environ.get("ELEVENLABS_API_KEY", "").strip():
         raise RuntimeError(
             "ELEVENLABS_API_KEY is not set. Run `npx -y @elevenlabs/cli@latest onboard init` "
             "or add it to .env."
         )
+    from elevenlabs import ElevenLabs
+
     return ElevenLabs()
 
 
 def _write_audio_stream(chunks: Iterable[bytes], output_path: Path) -> int:
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = output_path.with_suffix(output_path.suffix + ".tmp")
+    tmp = output_path.with_name(f".{output_path.name}.{os.getpid()}.tmp")
     total_bytes = 0
-    with tmp.open("wb") as handle:
-        for chunk in chunks:
-            if chunk:
-                handle.write(chunk)
-                total_bytes += len(chunk)
-    os.replace(tmp, output_path)
-    if total_bytes == 0:
-        raise RuntimeError(f"ElevenLabs returned 0 bytes for {output_path}")
+    try:
+        with tmp.open("wb") as handle:
+            for chunk in chunks:
+                if chunk:
+                    handle.write(chunk)
+                    total_bytes += len(chunk)
+        if total_bytes == 0:
+            raise ElevenLabsAPIError(
+                f"ElevenLabs returned 0 bytes for {output_path}",
+                reason_code="empty_audio",
+                retryable=False,
+            )
+        os.replace(tmp, output_path)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
     return total_bytes
 
 
@@ -66,11 +197,13 @@ def generate_voiceover(
     stability: float = 0.5,
     similarity_boost: float = 0.75,
     language_code: str | None = None,
-    client: ElevenLabs | None = None,
+    client: Any | None = None,
 ) -> dict[str, Any]:
     """Synthesize spoken voiceover audio via ElevenLabs Text-to-Speech."""
     if not text.strip():
         raise ValueError("Voiceover text cannot be empty")
+    from elevenlabs import VoiceSettings
+
     sdk = client or get_client()
     kwargs: dict[str, Any] = {
         "text": text,
@@ -104,15 +237,26 @@ def generate_sfx(
     loop: bool = False,
     model_id: str = DEFAULT_SFX_MODEL,
     output_format: str = "mp3_44100_128",
-    client: ElevenLabs | None = None,
+    allow_paid_formats: bool = False,
+    timeout_sec: float = 30.0,
+    max_retries: int = 1,
+    retry_delay_sec: float = 1.0,
+    client: Any | None = None,
 ) -> dict[str, Any]:
-    """Generate a sound effect from a text description."""
+    """Generate a sound effect from a text description using SFX v3 guardrails."""
     if not prompt.strip():
         raise ValueError("SFX prompt cannot be empty")
     if duration_seconds is not None and not (0.5 <= duration_seconds <= 30.0):
         raise ValueError("duration_seconds must be between 0.5 and 30.0")
     if not (0.0 <= prompt_influence <= 1.0):
         raise ValueError("prompt_influence must be between 0.0 and 1.0")
+    if model_id == "eleven_text_to_sound_v2":
+        warnings.warn(
+            "Model 'eleven_text_to_sound_v2' is deprecated; prefer 'eleven_text_to_sound_v3'.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+    _validate_output_format(output_format, allow_paid_formats=allow_paid_formats)
 
     sdk = client or get_client()
     kwargs: dict[str, Any] = {
@@ -124,14 +268,63 @@ def generate_sfx(
     }
     if duration_seconds is not None:
         kwargs["duration_seconds"] = duration_seconds
-    audio = sdk.text_to_sound_effects.convert(**kwargs)
-    size_bytes = _write_audio_stream(audio, output_path)
+
+    sfx_api = sdk.text_to_sound_effects
+    use_raw = hasattr(sfx_api, "with_raw_response") and hasattr(sfx_api.with_raw_response, "convert")
+    request_options = {"timeout_in_seconds": timeout_sec}
+    estimated_credits = estimate_sfx_credits(duration_seconds)
+
+    attempts = max(0, int(max_retries)) + 1
+    last_error: ElevenLabsAPIError | None = None
+    size_bytes = 0
+    actual_credits: int | None = None
+
+    for attempt in range(attempts):
+        try:
+            if use_raw:
+                raw_res = sfx_api.with_raw_response.convert(
+                    **kwargs,
+                    request_options=request_options,
+                )
+                if hasattr(raw_res, "__enter__"):
+                    with raw_res as resp:
+                        actual_credits = _extract_credit_cost(getattr(resp, "headers", None))
+                        chunks = getattr(resp, "data", resp)
+                        size_bytes = _write_audio_stream(chunks, output_path)
+                else:
+                    actual_credits = _extract_credit_cost(getattr(raw_res, "headers", None))
+                    chunks = getattr(raw_res, "data", raw_res)
+                    size_bytes = _write_audio_stream(chunks, output_path)
+            else:
+                try:
+                    audio = sfx_api.convert(**kwargs, request_options=request_options)
+                except TypeError:
+                    audio = sfx_api.convert(**kwargs)
+                size_bytes = _write_audio_stream(audio, output_path)
+            last_error = None
+            break
+        except Exception as exc:
+            classified = _classify_api_error(exc)
+            last_error = classified
+            if classified.retryable and attempt < attempts - 1:
+                if retry_delay_sec > 0:
+                    time.sleep(retry_delay_sec)
+                continue
+            raise classified from exc
+
+    if last_error is not None:
+        raise last_error
+
     return {
         "output_path": output_path.as_posix(),
         "size_bytes": size_bytes,
         "model_id": model_id,
         "duration_seconds": duration_seconds,
         "output_format": output_format,
+        "loop": loop,
+        "prompt_influence": prompt_influence,
+        "estimated_credits": estimated_credits,
+        "actual_credits": actual_credits,
     }
 
 
@@ -143,13 +336,23 @@ def generate_music(
     force_instrumental: bool = True,
     model_id: str = DEFAULT_MUSIC_MODEL,
     output_format: str = "auto",
-    client: ElevenLabs | None = None,
+    allow_paid_music: bool = False,
+    client: Any | None = None,
 ) -> dict[str, Any]:
-    """Compose a background music bed from a text prompt."""
+    """Compose a background music bed from a text prompt (guarded on free tier)."""
     if not prompt.strip():
         raise ValueError("Music prompt cannot be empty")
     if not (3_000 <= music_length_ms <= 600_000):
         raise ValueError("music_length_ms must be between 3000 and 600000")
+    env_allow = os.environ.get("ELEVENLABS_MUSIC_PAID", "").strip().lower() == "true"
+    if not allow_paid_music and not env_allow:
+        raise ElevenLabsAPIError(
+            "ElevenLabs Music endpoint requires a paid plan (402). "
+            "Set ELEVENLABS_MUSIC_PAID=true to enable.",
+            status_code=402,
+            reason_code="paid_plan_required",
+            retryable=False,
+        )
 
     sdk = client or get_client()
     audio = sdk.music.compose(
@@ -175,7 +378,7 @@ def transcribe_words(
     *,
     model_id: str = DEFAULT_STT_MODEL,
     language_code: str | None = None,
-    client: ElevenLabs | None = None,
+    client: Any | None = None,
 ) -> dict[str, Any]:
     """Extract word-level timestamps from an audio file via ElevenLabs Scribe."""
     if not audio_path.is_file():
@@ -210,7 +413,7 @@ def transcribe_words(
     }
 
 
-def list_premade_voices(*, client: ElevenLabs | None = None) -> list[dict[str, str]]:
+def list_premade_voices(*, client: Any | None = None) -> list[dict[str, str]]:
     """List pre-made voices usable across free and paid plans."""
     sdk = client or get_client()
     response = sdk.voices.get_all()
@@ -245,14 +448,17 @@ def build_parser() -> argparse.ArgumentParser:
     p_sfx.add_argument("--loop", action="store_true")
     p_sfx.add_argument("--model-id", default=DEFAULT_SFX_MODEL)
     p_sfx.add_argument("--output-format", default="mp3_44100_128")
+    p_sfx.add_argument("--allow-paid-formats", action="store_true")
+    p_sfx.add_argument("--timeout", type=float, default=30.0)
 
-    p_mus = sub.add_parser("music", help="Generate background music track")
+    p_mus = sub.add_parser("music", help="Generate background music track (paid tier only)")
     p_mus.add_argument("--prompt", required=True, help="Music mood and instrumentation prompt")
     p_mus.add_argument("--out", type=Path, required=True, help="Output audio path")
     p_mus.add_argument("--duration-ms", type=int, default=30_000)
     p_mus.add_argument("--allow-vocals", action="store_true")
     p_mus.add_argument("--model-id", default=DEFAULT_MUSIC_MODEL)
     p_mus.add_argument("--output-format", default="auto")
+    p_mus.add_argument("--allow-paid-music", action="store_true")
 
     p_stt = sub.add_parser("transcribe", help="Extract word-level timestamps via Scribe v3")
     p_stt.add_argument("--input", dest="audio_path", type=Path, required=True)
@@ -269,7 +475,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "tts":
             script = (
-                args.text_file.read_text(encoding="utf-8")
+                args.text_file.read_text(encoding="utf-8-sig")
                 if args.text_file is not None
                 else args.text
             )
@@ -292,6 +498,8 @@ def main(argv: list[str] | None = None) -> int:
                 loop=args.loop,
                 model_id=args.model_id,
                 output_format=args.output_format,
+                allow_paid_formats=args.allow_paid_formats,
+                timeout_sec=args.timeout,
             )
         elif args.command == "music":
             result = generate_music(
@@ -301,6 +509,7 @@ def main(argv: list[str] | None = None) -> int:
                 force_instrumental=not args.allow_vocals,
                 model_id=args.model_id,
                 output_format=args.output_format,
+                allow_paid_music=args.allow_paid_music,
             )
         elif args.command == "transcribe":
             result = transcribe_words(

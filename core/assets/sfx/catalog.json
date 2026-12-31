@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "effect_schema": {
+    "id": "string (unique kebab-case effect identifier)",
+    "file": "string (filename inside core/assets/sfx/, e.g. sub-impact-01.wav)",
+    "role": "riser | impact | hit | transition | ambience",
+    "tags": ["string"],
+    "duration_sec": "number",
+    "license": "string (e.g. CC0, Royalty-Free)"
+  },
+  "effects": []
+}

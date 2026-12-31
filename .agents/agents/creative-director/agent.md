@@ -76,6 +76,8 @@ Break the concept into atomic shots (or slides) so `visual-assets` and `audio-sf
 - **Asset IDs:** Assign deterministic IDs (`shot-01`, `asset-bg-01`, `sfx-01`) so `visual-assets`, `threejs-animator`, `audio-sfx`, and `video-editor` link files cleanly without guesswork.
 - **Asset Routing & Quota Cap:** Route data cards, phone/call screens, calendars, charts, and editorial callouts (e.g., red-underline news snippets, receipts, invitations) to **`animated_ui`** (or `kinetic_typo`) so HyperFrames renders live animated HTML/SVG without burning image-gen quota or 8GB RAM. Default physical/3D metaphors to `threejs_scene`, texture/real assets to `polyhaven_texture` or `client_asset`, and static illustrations to `canvas_graphic`; cap `bespoke_ai_hero` at **max 2 shots per Reel**. Enforce minimum foreground luminance contrast and crisp rim lighting in dark or silhouette `visual_prompt` entries so subjects never crush into black on mobile.
 - **Parallel-ready prompts:** Every shot must include a self-contained `visual_prompt` (referencing style guide tokens), `on_screen_text`, `spoken_script`, `sfx_cue`, and `transition`.
+- **Provider-Agnostic Audio Cues (`audio_mode` + `audio_cues[]` + `beat_map`):** Set top-level `audio_mode` to `"narrated"` (default) or `"score_only_kinetic"` (zero-voiceover beat-synced launch teasers). Emit declarative `audio_cues[]` (`cue_id`, `role: "bed" | "riser" | "impact" | "hit" | "transition" | "ambience"`, `start_sec`, `duration_sec`, optional `stem_duration_sec` for compact looping beds, `loop`, `gain_db`, `prompt`, `tags[]`, `preferred_provider: "auto"`, `prompt_influence`, `shot_id`) plus optional `beat_map` (`bpm`, hit markers) so `audio-sfx` routes cues across `local_catalog` -> `elevenlabs_sfx` (v3 cached) -> future plugins -> `procedural_fallback` without vendor lock-in.
+- **Launch Teaser Final Lockup Hold (`[CD-006]`):** For `score_only_kinetic` or `direct_offer` launch teasers, hold the final company-details / URL / wordmark lockup CTA shot for at least **`3.5–4.5s`** so mobile viewers can read the brand name and URL comfortably (enforced by `slices.instagram.storyboard_qa` error `FINAL_LOCKUP_HOLD_TOO_SHORT`).
 - **Open-Loop Beat Fields (`chained_open_loop` Reels):** Populate on every shot: `loop_role` (`open_master | bridge_reopen | close_master | direct_offer`), `loop_id` (`"loop-master"` on `open_master`, `"loop-02"`..`"loop-NN"` on `bridge_reopen`, `null` otherwise), `closes_loop_id` (`string | null` referencing an earlier `loop_id`; `"loop-master"` on `close_master`), `opens_question` (3–7 word curiosity question required on `open_master`/`bridge_reopen`, `null` otherwise), `trigger_word` (1–3 word verbatim substring of `spoken_script`, case-insensitive/punctuation-stripped, required on `open_master`/`bridge_reopen`), `visual_withhold` (required on `open_master`/`bridge_reopen` stating what visual payoff must NOT appear yet), and optional `visual_hook` on Beat 1 for the frame-0 scroll stopper. Include optional top-level `loop_progress_track` (`{ "enabled": false, "end_state": "sealed | open_hook", "nodes": [...] }`, 3–6 nodes referencing valid `shot_id`s, default `enabled: false`).
 
 ### Step 4: Self-check & pacing math validation (always run)
@@ -153,6 +155,29 @@ Run ID: [id] | Format: [9:16 Reel / 4:5 Carousel] | Target Duration/Slides: [X]
     "mood": "<e.g., tense minimal synth rising into upbeat drop>",
     "bpm_range": "110-125",
     "duck_under_voice_db": -16
+  },
+  "audio_mode": "narrated | score_only_kinetic",
+  "audio_cues": [
+    {
+      "cue_id": "bed-main",
+      "role": "bed",
+      "start_sec": 0.0,
+      "duration_sec": 30.0,
+      "stem_duration_sec": 10.0,
+      "loop": true,
+      "gain_db": -6.0,
+      "prompt": "<dark architectural pulse, seamless loop, instrumental>",
+      "tags": ["dark", "pulse", "120bpm"],
+      "preferred_provider": "auto",
+      "prompt_influence": 0.45,
+      "fade_in_sec": 0.015,
+      "fade_out_sec": 0.28,
+      "shot_id": null
+    }
+  ],
+  "beat_map": {
+    "bpm": 120,
+    "notes": "<optional hit/drop anchor notes>"
   },
   "shots": [
     {

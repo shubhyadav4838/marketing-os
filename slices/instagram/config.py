@@ -44,6 +44,12 @@ OPEN_LOOP_QUESTION_MAX_HARD: Final[int] = 10
 TRIGGER_WORD_MAX_WORDS: Final[int] = 4
 CAPTION_ACCENT_MIN_CONTRAST_RATIO: Final[float] = 4.5
 LOOP_TRACK_SAFE_Y_PX: Final[tuple[int, int]] = (292, 348)
+LAUNCH_TEASER_FINAL_HOLD_MIN_SEC: Final[float] = 3.5
+LAUNCH_TEASER_FINAL_HOLD_TARGET_RANGE: Final[tuple[float, float]] = (3.5, 4.5)
+VALID_AUDIO_MODES: Final[frozenset[str]] = frozenset({"narrated", "score_only_kinetic"})
+VALID_AUDIO_CUE_ROLES: Final[frozenset[str]] = frozenset(
+    {"bed", "riser", "impact", "hit", "transition", "ambience"}
+)
 VALID_NARRATIVE_MODES: Final[frozenset[str]] = frozenset({"chained_open_loop", "direct_offer"})
 VALID_LOOP_ROLES: Final[frozenset[str]] = frozenset(
     {"open_master", "bridge_reopen", "close_master", "direct_offer"}

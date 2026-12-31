@@ -90,6 +90,10 @@ Save inside `runs/<run_id>/02-research/`:
     "duration_sec": 0.0,
     "avg_sec_per_cut": 0.0,
     "bgm_bpm": null,
+    "voiceover_present": true,
+    "audio_events": [
+      { "time_sec": 0.0, "type": "impact | riser | drop | hit | transition | ambience", "description": "<cue + screen event>" }
+    ],
     "sfx_sync_notes": ["<timestamp + screen event>"]
   },
   "remake_blueprint": {
